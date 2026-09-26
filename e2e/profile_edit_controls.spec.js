@@ -407,3 +407,39 @@ test("the calendar keeps the side it opened on while you scroll", async ({ page 
     ).toBe(opened);
   }
 });
+
+// AN OPEN CALENDAR MUST NOT SURVIVE INTO TURBO'S CACHED SNAPSHOT.
+//
+// Turbo caches the DOM as it stands, and by then Alpine has stripped x-cloak and
+// x-show has cleared the inline display — so an open popover is cached as an
+// element with no cloak and no inline style, which renders VISIBLE on restore.
+// Measured on turf-monster: fresh load hidden, open it, navigate away, come back
+// → display:block, calendar open on arrival, which is what the operator saw.
+//
+// NAMED LIMIT, because it changes what this spec can claim: THIS LANE HAS NO
+// TURBO (playwright.config.js says so — javascript_importmap_tags delivers Alpine
+// and nothing else). So this cannot perform a real Turbo visit. What it CAN do is
+// dispatch the event the listener contracts with and assert the element is hidden
+// by the time that event returns — which is the whole of what the engine controls.
+// The real navigation was verified by hand against turf-monster on 3104.
+test("an open calendar is hidden before Turbo caches the page", async ({ page }) => {
+  await blockOffsiteRequests(page);
+  await page.goto("/lab/profile_edit");
+
+  await page.locator(DATE_TRIGGER).click();
+  await expect(page.locator(POPOVER)).toBeVisible();
+
+  // SYNCHRONOUS on purpose: Turbo takes its snapshot off this event, so anything
+  // the listener defers to a microtask is already too late. Reading display right
+  // after dispatch is the same instant Turbo would read the DOM.
+  const displayAtSnapshot = await page.evaluate(() => {
+    document.dispatchEvent(new Event("turbo:before-cache"));
+    const el = document.querySelector(".studio-birthday-popover");
+    return el ? el.style.display || window.getComputedStyle(el).display : "absent";
+  });
+
+  expect(
+    displayAtSnapshot,
+    "the popover was still visible at the instant Turbo would have cached it — it will come back open"
+  ).toBe("none");
+});

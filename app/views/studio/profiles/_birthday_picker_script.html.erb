@@ -49,6 +49,52 @@
 
       init() {
         this.syncViewFromValue();
+
+        // TURBO CACHES THE DOM AS IT STANDS, and by the time it does, Alpine has
+        // stripped x-cloak from the popover and x-show has cleared the inline
+        // display. So an OPEN calendar is cached as an element with no cloak and
+        // no inline style — which renders VISIBLE the moment that snapshot is
+        // restored. Measured on turf-monster: fresh load hidden, open it,
+        // navigate away, come back → display:block, calendar open on arrival.
+        //
+        // The engine has been here twice before: studio/profiles/_identity_mini
+        // drops its is-visible class on turbo:before-cache, and
+        // studio/modals/_scoped_host closes its dismissible modals. This is the
+        // same event for the same reason.
+        //
+        // THE ELEMENT IS HIDDEN DIRECTLY, not just via `open = false`. Turbo
+        // takes the snapshot synchronously off this event; Alpine's reactive
+        // x-show write is a microtask later and would miss it. _identity_mini
+        // writes classList directly for exactly this reason.
+        this._beforeCache = function () {
+          this.open = false;
+          var popover = this.$refs.popover;
+          if (popover) popover.style.display = "none";
+        }.bind(this);
+        document.addEventListener("turbo:before-cache", this._beforeCache);
+
+        // AND THE BROWSER'S OWN BACK-FORWARD CACHE, which is a DIFFERENT
+        // mechanism and the one that actually bit here. bfcache freezes the whole
+        // page — JS state included — and restores it wholesale, so `open` comes
+        // back TRUE with the popover still painted. turbo:before-cache never
+        // fires for it; `pageshow` with event.persisted is its signal.
+        //
+        // Worth stating because it cost a wrong fix: the first version of this
+        // listener handled only turbo:before-cache, was verified against a
+        // browser Back, and did nothing — Back had never been a Turbo visit.
+        // studio/modals/_scoped_host registers both events for the same reason.
+        //
+        // Reactive is enough here, unlike the cache path: the page is live again,
+        // Alpine is running, and x-show applies on the next tick.
+        this._onPageShow = function (event) {
+          if (event.persisted) this.open = false;
+        }.bind(this);
+        window.addEventListener("pageshow", this._onPageShow);
+      },
+
+      destroy() {
+        document.removeEventListener("turbo:before-cache", this._beforeCache);
+        window.removeEventListener("pageshow", this._onPageShow);
       },
 
       // The month the grid opens on: the chosen birthday when there is one, else
