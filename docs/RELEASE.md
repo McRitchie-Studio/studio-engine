@@ -158,16 +158,14 @@ writes nothing when a fragment is invalid or the file has no single leading
 `## Unreleased`. `--dry-run` prints the compiled section and writes nothing;
 `--root DIR` runs it against another checkout, such as the release's ship workspace.
 
-**Where the release runs it.** The compile belongs in the `Release <version>`
-commit, before the roll, so the fragments land under the new version and leave the
-tree in one commit. That call lives in mcritchie-studio's `bin/release.rb`
-(`commit_gem_version!`, before `roll_changelog!`): run `bin/changelog-compile --root
-<workspace>` when the file exists, and stage `CHANGELOG.md` and `changelog.d/`.
-**Until the hub carries that call, the conductor compiles by hand** before
-`bin/release prepare`: on a docs PR into `accepted`, run `bin/changelog-compile`,
-commit `CHANGELOG.md` and the deleted fragments, and merge it. Prepare then rolls
-the compiled entries as it always has. A fragment left uncompiled is not lost: it
-stays in `changelog.d/` and compiles into the next release.
+**Where the release runs it.** `bin/release prepare` (mcritchie-studio
+`bin/release.rb`, `commit_gem_version!`) runs `bin/changelog-compile --root
+<workspace>` in the `Release <version>` commit, before the roll, and stages the
+deleted fragments, so they land under the new version and leave the tree in one
+commit. In the decide phase the changelog guard judges the compiled file, and a
+fragment that does not compile refuses the sweep with nothing written. A tree with
+no `changelog.d/` rolls as before. If you publish by hand (the fallback below),
+run `bin/changelog-compile` yourself in the commit that sets the version.
 
 **A fragment that merges after a roll** stays in `changelog.d/` and compiles into
 the next release, which is the version that ships it. The merge-across-a-roll
