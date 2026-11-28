@@ -119,7 +119,7 @@ class StudioHealthReportEndpointTest < Minitest::Test
   def test_payload_has_exactly_the_contract_keys
     body = JSON.parse(JSON.generate(HR.payload(report)))
 
-    assert_equal %w[schema app engine_version window quiet sections error_kinds error_groups], body.keys
+    assert_equal %w[schema app engine_version window quiet sections error_kinds error_groups front_door], body.keys
     assert_equal 1, body["schema"]
     assert_equal "Dummy", body["app"]
     assert_equal Studio::VERSION, body["engine_version"]
@@ -132,6 +132,15 @@ class StudioHealthReportEndpointTest < Minitest::Test
                   { "key" => "errors", "title" => "Errors", "count" => 0, "failure" => nil }], body["sections"]
     assert_equal 0, body["error_kinds"]
     assert_equal [], body["error_groups"]
+    assert_equal %w[mail_transport login_path], body["front_door"].keys
+  end
+
+  def test_payload_carries_the_front_door_the_hub_probe_reads
+    door = { mail_transport: { configured: false, transport: "default", delivery_method: "smtp" }, login_path: "/login" }
+    body = JSON.parse(JSON.generate(HR.payload(report, front_door: door)))
+
+    assert_equal({ "mail_transport" => { "configured" => false, "transport" => "default", "delivery_method" => "smtp" },
+                   "login_path" => "/login" }, body["front_door"])
   end
 
   def test_payload_carries_no_items_names_or_emails
