@@ -89,6 +89,14 @@ class ErrorAlertsTest < Minitest::Test
     refute_equal a, c
   end
 
+  def test_the_context_carries_the_route_never_a_live_link_token
+    request = Struct.new(:path, :request_method, :route_uri_pattern).new("/l/PP-PDbEj5V3-aNh4", "POST", "/l/:token(.:format)")
+    controller = Struct.new(:request, :action_name).new(request, "consume")
+    context = EA.context_for(controller: controller)
+    assert_equal "/l/:token", context["path"]
+    assert_equal %w[front_door sign_in], EA.classify(error_class: "RuntimeError", context: context)
+  end
+
   def test_scrub_drops_addresses_and_long_tokens
     assert_equal "no account for [email] token [redacted]",
                  EA.scrub("no account for ann@example.com token #{'a' * 40}")

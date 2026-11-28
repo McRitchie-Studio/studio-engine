@@ -264,7 +264,9 @@ module Studio
         out["controller"] = controller.class.name
         out["action"] = controller.action_name.to_s if controller.respond_to?(:action_name)
         if controller.respond_to?(:request) && (request = controller.request)
-          out["path"] = request.path.to_s
+          # The ROUTE, never the live path: /l/:token carries a live magic link.
+          pattern = request.route_uri_pattern if request.respond_to?(:route_uri_pattern)
+          out["path"] = (pattern.presence || request.path).to_s.delete_suffix("(.:format)")
           out["method"] = request.request_method.to_s
           out["request_id"] = request.request_id.to_s if request.respond_to?(:request_id)
         end
