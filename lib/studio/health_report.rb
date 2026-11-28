@@ -176,8 +176,11 @@ module Studio
     # The report as the hub reads it. COUNTS ONLY, by construction: a Section's
     # `items` (names and emails) never reach this hash, so no signup or contact
     # detail leaves the app. Error groups carry the class and the truncated
-    # message the email already shows.
-    def payload(report)
+    # message the email already shows. `front_door` (additive,
+    # under the same SCHEMA) is what the hub's hourly front-door probe reads:
+    # whether mail would reach anyone, and the sign-in page's path. The hub
+    # treats a missing key as unknown, so an app on an older engine is never red.
+    def payload(report, front_door: self.front_door)
       {
         schema: SCHEMA,
         app: report.app_name.to_s,
@@ -194,8 +197,27 @@ module Studio
         error_groups: Array(report.error_groups).map do |group|
           { error_class: group.error_class, message: scrub(group.message), count: group.count.to_i,
             first_seen: iso(group.first_seen), last_seen: iso(group.last_seen) }
-        end
+        end,
+        front_door: front_door
       }
+    end
+
+    # { mail_transport: { configured:, transport:, delivery_method: }, login_path: } —
+    # either half nil when it cannot be read. Never raises.
+    def front_door
+      mail = Studio::MailTransport.status if defined?(Studio::MailTransport)
+      { mail_transport: mail, login_path: login_path }
+    rescue StandardError
+      { mail_transport: nil, login_path: nil }
+    end
+
+    def login_path
+      return nil unless defined?(Rails) && Rails.respond_to?(:application) && Rails.application
+
+      helpers = Rails.application.routes.url_helpers
+      helpers.respond_to?(:login_path) ? helpers.login_path : nil
+    rescue StandardError
+      nil
     end
 
     def iso(time) = time&.iso8601

@@ -7,6 +7,9 @@ require "minitest/autorun"
 # real adapter raises LiveCallAttempted before opening a socket while this is
 # armed (a dummy-app test is armed by RAILS_ENV=test alone).
 ENV["VOICE_NO_LIVE_CALLS"] = "1"
+# Nor the hub: Studio::ErrorAlerts.deliver raises LiveCallAttempted for any
+# host but this machine while this is armed (and always under RAILS_ENV=test).
+ENV["STUDIO_ERROR_ALERTS_NO_LIVE_CALLS"] = "1"
 
 # Load ActiveSupport for mattr_accessor, symbolize_keys, etc.
 require "active_support"

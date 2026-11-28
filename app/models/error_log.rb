@@ -42,6 +42,15 @@ class ErrorLog < ApplicationRecord
       end
     end
 
+    # One signed alert to the hub, which posts it to Discord (docs/ERROR_ALERTS.md).
+    # Inert outside production or with no hub token; never raises, never blocks,
+    # and writes no row of its own.
+    begin
+      Studio::ErrorAlerts.report_exception(exception, error_log: log) if defined?(Studio::ErrorAlerts)
+    rescue StandardError => e
+      Rails.logger.warn "[ErrorLog.capture!] error alert failed: #{e.class}"
+    end
+
     log
   end
 

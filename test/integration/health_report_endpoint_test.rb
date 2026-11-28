@@ -155,7 +155,7 @@ class HealthReportEndpointTest < ActionDispatch::IntegrationTest
     assert_equal "no-store", response.headers["Cache-Control"]
     assert_nil response.headers["Set-Cookie"], "no session, no cookie: the host's before_actions never ran"
 
-    assert_equal %w[schema app engine_version window quiet sections error_kinds error_groups], body.keys
+    assert_equal %w[schema app engine_version window quiet sections error_kinds error_groups front_door], body.keys
     assert_equal 1, body["schema"]
     assert_equal "Dummy", body["app"]
     assert_equal Studio::VERSION, body["engine_version"]
@@ -170,6 +170,8 @@ class HealthReportEndpointTest < ActionDispatch::IntegrationTest
                  group.slice("error_class", "message", "count"))
     assert_equal Time.iso8601(group["first_seen"]), INSIDE
     assert_equal Time.iso8601(group["last_seen"]), INSIDE + 1
+    assert_equal "/login", body.dig("front_door", "login_path"), "the dummy host draws Studio.routes, so GET /login"
+    assert_equal %w[configured transport delivery_method], body.dig("front_door", "mail_transport").keys
 
     # Counts only: the builder lists these users by name and email for the
     # email; none of it may reach the hub.

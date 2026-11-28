@@ -445,6 +445,14 @@ module Studio
         Studio::HostSchema.check!
         Studio::HostSchema.device_session_check!
       end
+
+      # A production boot whose mail goes nowhere real (no RESEND_API_KEY, so
+      # ActionMailer is still the Rails default SMTP on localhost:25): every
+      # magic link dies while the login page looks fine. Raise the front-door
+      # alert once at boot. Inert outside production, in QA, with no hub token,
+      # and in a rake task (assets:precompile boots production too).
+      # Studio::ErrorAlerts, docs/ERROR_ALERTS.md.
+      Studio::ErrorAlerts.boot_check! unless Studio::HostSchema.inside_rake_task?
     end
 
   end
