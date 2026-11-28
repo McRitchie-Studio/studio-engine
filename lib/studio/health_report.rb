@@ -176,7 +176,7 @@ module Studio
     # The report as the hub reads it. COUNTS ONLY, by construction: a Section's
     # `items` (names and emails) never reach this hash, so no signup or contact
     # detail leaves the app. Error groups carry the class and the truncated
-    # message the email already shows. `front_door` (added in 0.145, additive
+    # message the email already shows. `front_door` (additive,
     # under the same SCHEMA) is what the hub's hourly front-door probe reads:
     # whether mail would reach anyone, and the sign-in page's path. The hub
     # treats a missing key as unknown, so an app on an older engine is never red.

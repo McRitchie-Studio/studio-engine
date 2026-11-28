@@ -59,7 +59,7 @@ The body (`SCHEMA` 1):
 ```json
 {
   "schema": 1, "app": "commercial-welding", "app_name": "Commercial Welding",
-  "engine_version": "0.145.0", "environment": "production",
+  "engine_version": "0.144.1", "environment": "production",
   "kind": "front_door", "category": "magic_link_delivery",
   "alert_fingerprint": "3f…", "count": 1, "occurred_at": "2026-11-28T18:00:00Z",
   "error_class": "Errno::ECONNREFUSED", "message": "Connection refused - connect(2) for \"localhost\" port 25",
