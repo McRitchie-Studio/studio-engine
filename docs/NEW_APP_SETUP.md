@@ -971,7 +971,10 @@ bin/rails server -p {PORT}
 Optional: the daily health report (signups, errors, contact messages). The
 McRitchie Studio hub pulls it from every app at 07:00 and posts it to Discord
 once the app sets `STUDIO_HEALTH_TOKEN`; an email copy is one schedule entry and
-one recipient away. See [`HEALTH_REPORT.md`](HEALTH_REPORT.md).
+one recipient away. See [`HEALTH_REPORT.md`](HEALTH_REPORT.md). The same token
+signs the app's error alerts to the hub, so its errors reach Discord, and a
+broken front door (magic-link mail, sign-in, no mail transport) pings the
+owner. See [`ERROR_ALERTS.md`](ERROR_ALERTS.md).
 
 ---
 

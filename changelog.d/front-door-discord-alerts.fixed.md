@@ -1,0 +1,1 @@
+- **A failed `Studio::EmailDeliveryJob` send is an `ErrorLog` row.** On an app with no worker (the `:async` adapter) a dead mail transport used to kill every magic link with no trace; the job now logs the failure before it re-raises.

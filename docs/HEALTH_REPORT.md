@@ -102,6 +102,11 @@ read", the error is logged, and the other sections send.
 
 ## The hub endpoint
 
+The same token signs the app's error alerts, which the app PUSHES to the hub as
+they happen ([`ERROR_ALERTS.md`](ERROR_ALERTS.md)). The payload also carries a
+`front_door` key (mail transport and sign-in path) that the hub's hourly probe
+reads.
+
 `GET /_studio/health_report` answers the report as JSON. The McRitchie Studio
 hub runs one 07:00 America/Denver job that pulls it from every app and posts to
 Discord; that central pull, not a per-app schedule, is how the platform reads
