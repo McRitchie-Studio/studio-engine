@@ -49,12 +49,49 @@ module Studio
       # spelling of a rule that already has one owner — and a mutation run
       # confirmed it guards nothing the store does not already guard.
       token = issue_magic_link(email, params[:return_to])
+      return render_minted_json(token) if request.format.json?
+
       redirect_to magic_link_url_for(token), allow_other_host: false
     end
 
     private
 
     MISSING_EMAIL = "Add ?email=<your address> to mint a local review link."
+
+    # GET /_studio/local_review.json — the SAME mint, answered as data instead of
+    # a redirect, so the task board's Magic Link card can SHOW the link it minted
+    # (the operator asked to see the token, not only to be sent through it).
+    #
+    # The board is another origin (the production hub, or another desk's port),
+    # so its page can read this answer only through CORS. The allow-list is
+    # Studio.local_review_board_origins plus any loopback origin; every other
+    # origin gets no Access-Control-Allow-Origin, so a stranger's page that
+    # fires this GET mints a row it can never read. The floor above still holds:
+    # never in production, loopback requests only.
+    #
+    # Access-Control-Allow-Private-Network answers Chrome's local-network check
+    # for a public page reading a loopback server.
+    def render_minted_json(token)
+      origin = request.headers["Origin"].to_s
+      if board_origin_allowed?(origin)
+        response.set_header("Access-Control-Allow-Origin", origin)
+        response.set_header("Access-Control-Allow-Private-Network", "true")
+      end
+      response.set_header("Vary", "Origin")
+      response.set_header("Cache-Control", "no-store")
+      link = Studio::Link.find_by(token: token)
+      render json: { url: magic_link_url_for(token), expires_at: link&.expires_at&.utc&.iso8601 }
+    end
+
+    def board_origin_allowed?(origin)
+      return false if origin.empty?
+      return true if Array(Studio.local_review_board_origins).include?(origin)
+
+      uri = URI.parse(origin)
+      %w[http https].include?(uri.scheme) && Studio::LOOPBACK_ORIGIN_HOSTS.include?(uri.host)
+    rescue URI::InvalidURIError
+      false
+    end
 
     # WHO to sign in, in priority order:
     #
