@@ -1,3 +1,3 @@
 module Studio
-  VERSION = "0.144.1"
+  VERSION = "0.145.0"
 end

@@ -4,6 +4,12 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This pro
 
 ## Unreleased
 
+## 0.145.0 — 2026-11-28
+
+### Added
+
+- **`GET /_studio/local_review.json` answers the minted magic link as data.** The same single-use mint as the redirect, returned as `{ url, expires_at }`, so the task board's Magic Link card can show the link it minted. Only an origin in `Studio.local_review_board_origins` (default `https://mcritchie.studio`) or a loopback origin gets a CORS grant to read it; the endpoint stays non-production and loopback-only. Consumers need do nothing.
+
 ## 0.144.1 — 2026-11-27
 
 ### Fixed
