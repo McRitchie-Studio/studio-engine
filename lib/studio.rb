@@ -1565,6 +1565,15 @@ module Studio
   # whose operator is not the first seeded account at that role.
   mattr_accessor :local_review_email, default: nil
 
+  # The ORIGINS whose pages may READ a local-review mint answered as JSON
+  # (GET /_studio/local_review.json): the task board's Magic Link card mints
+  # from the operator's local server and shows the link it got back. Any loopback
+  # origin is allowed besides these (LOOPBACK_ORIGIN_HOSTS: a board on another
+  # desk's port). Every other origin gets no CORS header, so its page cannot read
+  # the token. The endpoint's floor is unchanged: non-production, loopback only.
+  mattr_accessor :local_review_board_origins, default: [ "https://mcritchie.studio" ]
+  LOOPBACK_ORIGIN_HOSTS = %w[localhost 127.0.0.1 [::1] ::1].freeze
+
   # Theme role colors (7 roles)
   mattr_accessor :theme_primary,  default: "#8E82FE"
   mattr_accessor :theme_dark,     default: "#1A1535"
