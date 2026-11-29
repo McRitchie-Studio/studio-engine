@@ -4,6 +4,17 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This pro
 
 ## Unreleased
 
+## 0.146.0 — 2026-11-28
+
+### Added
+
+- **Error alerts to the hub (`Studio::ErrorAlerts`).** Every `ErrorLog.capture!` in production now sends one HMAC-signed alert to the McRitchie Studio hub (`POST /api/v1/error_alerts`), signed with the `STUDIO_HEALTH_TOKEN` the app already holds, throttled once per fingerprint per hour per process with a held-back count, on its own thread, never raising. Alerts are classified: magic-link mail failures, sign-in/SSO/session errors and a production boot with no mail transport are `front_door` (the hub pings the owner). `STUDIO_ERROR_ALERTS=off` stops it. See `docs/ERROR_ALERTS.md`.
+- **`front_door` on `GET /_studio/health_report`.** An additive key: `mail_transport` (`Studio::MailTransport.status`: configured, transport, delivery_method) and `login_path`, read by the hub's hourly front-door probe. `Studio::MailTransport.configure!` now records `last_result`.
+
+### Fixed
+
+- **A failed `Studio::EmailDeliveryJob` send is an `ErrorLog` row.** On an app with no worker (the `:async` adapter) a dead mail transport used to kill every magic link with no trace; the job now logs the failure before it re-raises.
+
 ## 0.145.0 — 2026-11-28
 
 ### Added
