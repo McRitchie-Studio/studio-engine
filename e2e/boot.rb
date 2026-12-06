@@ -90,6 +90,11 @@ FileUtils.mkdir_p(kit_dir)
     "YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
   ))
 end
+# A wide logo with no PNG beside it: the svg-png controller draws its download,
+# at its own 10:1 shape.
+File.write(File.join(kit_dir, "wide-light.svg"),
+           %(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 40" width="400" height="40">) +
+           %(<rect width="400" height="40" rx="8" fill="#1A1535"/></svg>))
 
 # ---- CSS ---------------------------------------------------------------------
 #

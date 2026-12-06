@@ -93,16 +93,27 @@ module Studio
       end.uniq { |card| card[:tones].map { |tone| tone[:href] } }
     end
 
-    # A download is the PNG when there is one, else the SVG. The tile shows the
-    # SVG when there is one, since it stays sharp at any size.
+    # A download links the PNG when there is one, else the SVG. The tile shows
+    # the SVG when there is one, since it stays sharp at any size.
+    #
+    # A download always saves a PNG (Alex McRitchie 2026-12-05: "PNGs are more
+    # useful"). A tone with only an SVG names the PNG to draw (`png_name`), and
+    # the lazy svg-png controller draws it in the browser on the click. The href
+    # stays the SVG, so a page whose controller failed still downloads a file.
     def tile(title, tone, ground, files, locate)
       found = formats(files).transform_values { |file| locate.call(file) }.compact
       href = found[:png] || found[:svg]
       return nil if href.nil?
 
       { tone: tone, ground: ground, label: DOWNLOAD_LABELS.fetch(tone), href: href,
+        png_name: (png_name(href) if found[:png].nil?),
         src: tile_src(found[:svg] || found[:png]),
         alt: [SiteFooter.text(title), "for a #{tone} background"].compact.join(", ") }
+    end
+
+    # "/brand/navbar-light.svg?v=2" => "navbar-light.png"
+    def png_name(url)
+      "#{File.basename(url.split(/[?#]/).first.to_s, '.*')}.png"
     end
 
     # { png:, svg: }, or one path whose extension says which it is.

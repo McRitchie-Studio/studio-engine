@@ -361,9 +361,13 @@ overrides the site name in the page's first line.
 | `tagline` | None |
 
 - **`light` is the artwork for a light background**, and `dark` for a dark one.
-- **A logo offers "Download Light" and "Download Dark".** Each downloads the PNG when
-  there is one, else the SVG. Make the PNG transparent. The tile shows the SVG when
-  there is one. Only PNG and SVG are offered.
+- **A logo offers "Download Light" and "Download Dark", and each saves a PNG.** A tone
+  with a PNG file links it; make that PNG transparent. A tone with only an SVG is drawn
+  to a PNG in the browser on the click, by the lazy `svg-png` controller
+  (`studio/controllers/svg_png_controller`): the logo's own shape, its longer side
+  2000 px, on a transparent ground. If the draw fails (or the controller does not
+  load), the link saves the SVG it names. The tile shows the SVG when there is one.
+  Only PNG and SVG are read.
 - **A file that is not there is not an error.** Each file is looked for before it is
   linked, in `public/` and, for a name with no leading `/`, in the asset pipeline. A
   tone with no file has no tile and no link. A logo with no file has no card. An
@@ -636,8 +640,11 @@ link. Those rules are more specific than the engine's and still apply.
 - `test/integration/marketing_kit_test.rb`: the page through a real signed-out
   request in a host that gates every controller, the footer link and its no-double
   rule, and a host route of the same path winning from either side.
+- `test/javascript/svg_png.test.mjs`: the shape an SVG-only logo's PNG is drawn
+  at, the sized SVG, and that only a plain click is drawn.
 - `e2e/marketing_kit.spec.js`: the hex on the clipboard, the confirmation, the
-  refused copy, and the downloads, in a browser.
+  refused copy, and the downloads, in a browser: an SVG-only logo saves a
+  transparent PNG at its own shape, and a failed draw saves the SVG.
 
 `/admin/style` shows the footer under Tricks, with this app's own facts, or a
 sample when it has declared none (the default footer or `false`).

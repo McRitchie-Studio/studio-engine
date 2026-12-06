@@ -134,6 +134,15 @@ class MarketingKitTest < Minitest::Test
     assert_equal "l.svg", light[:href]
   end
 
+  # Only an SVG: the tone names the PNG the svg-png controller draws on the click.
+  def test_an_svg_only_tone_names_the_png_to_draw_and_one_with_a_png_names_none
+    light, dark = resolve({ logos: [LOGO] }, files: %w[l.svg d.png d.svg])[:logos].first[:tones]
+
+    assert_equal ["l.svg", "l.png"], [light[:href], light[:png_name]]
+    assert_equal ["d.png", nil], [dark[:href], dark[:png_name]]
+    assert_equal "navbar-light.png", Kit.png_name("/brand/navbar-light.svg?v=2#x")
+  end
+
   def test_the_tile_keeps_its_tone_past_a_hosts_exact_src_repaint
     light, = resolve({ logos: [LOGO] }, files: %w[l.png l.svg])[:logos].first[:tones]
 

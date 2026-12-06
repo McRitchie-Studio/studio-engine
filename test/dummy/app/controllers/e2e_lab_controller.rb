@@ -762,7 +762,7 @@ class E2eLabController < ActionController::Base
     logos: [
       { title: "Both tones", light: { png: "/e2e/kit/both-light.png", svg: "/e2e/kit/both-light.svg" },
                              dark: { png: "/e2e/kit/both-dark.png", svg: "/e2e/kit/both-dark.svg" } },
-      { title: "Light only", light: { svg: "/e2e/kit/both-light.svg" }, dark: { png: "/e2e/kit/not-there.png" } },
+      { title: "Light only", light: { svg: "/e2e/kit/wide-light.svg" }, dark: { png: "/e2e/kit/not-there.png" } },
       { title: "No files", light: { png: "/e2e/kit/not-there.png" }, dark: { svg: "/e2e/kit/not-there.svg" } }
     ],
     palette: [{ name: "Ink", hex: "#1A1535" }, { name: "Violet", hex: "#8E82FE" }, { name: "Not a colour", hex: "red" }],

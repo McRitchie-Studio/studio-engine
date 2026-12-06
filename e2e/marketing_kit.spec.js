@@ -85,7 +85,7 @@ test("logos download by name, PNG first, and no image is broken", async ({ page 
   expect(links).toEqual([
     ["Download Light", "/e2e/kit/both-light.png"],
     ["Download Dark", "/e2e/kit/both-dark.png"],
-    ["Download Light", "/e2e/kit/both-light.svg"]
+    ["Download Light", "/e2e/kit/wide-light.svg"]
   ]);
 
   await expect(logos).not.toContainText("No files");
@@ -96,7 +96,7 @@ test("logos download by name, PNG first, and no image is broken", async ({ page 
   expect(images).toEqual([
     ["/e2e/kit/both-light.svg?kit", true],
     ["/e2e/kit/both-dark.svg?kit", true],
-    ["/e2e/kit/both-light.svg?kit", true]
+    ["/e2e/kit/wide-light.svg?kit", true]
   ]);
 });
 
@@ -109,4 +109,34 @@ test("a click on Download Light hands the browser the file", async ({ page }) =>
   ]);
 
   expect(download.suggestedFilename()).toBe("both-light.png");
+});
+
+// A logo with only an SVG still downloads a PNG: svg-png draws it in the browser,
+// at the logo's own shape (10:1 here, the longer side 2000 px) and transparent.
+test("a click on an SVG-only download saves a transparent PNG at its own shape", async ({ page }) => {
+  await page.goto(PAGE);
+  const link = page.locator("[data-test='kit-logos'] a[download][href='/e2e/kit/wide-light.svg']");
+  await expect(link).toHaveAttribute("data-svg-png-name-value", "wide-light.png");
+
+  const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
+
+  expect(download.suggestedFilename()).toBe("wide-light.png");
+  const bytes = await require("node:fs").promises.readFile(await download.path());
+  expect(bytes.subarray(1, 4).toString("latin1")).toBe("PNG");
+  expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([2000, 200]);
+  // Colour type 6 is RGBA: the ground stays transparent, never painted white.
+  expect(bytes[25]).toBe(6);
+});
+
+test("a PNG the browser cannot draw saves the SVG instead", async ({ page }) => {
+  await page.route("**/e2e/kit/wide-light.svg", (route) =>
+    route.request().resourceType() === "fetch" ? route.fulfill({ status: 500, body: "" }) : route.continue());
+  await page.goto(PAGE);
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("[data-test='kit-logos'] a[href='/e2e/kit/wide-light.svg']").click()
+  ]);
+
+  expect(download.suggestedFilename()).toBe("wide-light.svg");
 });
