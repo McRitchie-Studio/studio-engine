@@ -4,6 +4,12 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This pro
 
 ## Unreleased
 
+## 0.147.0 — 2026-12-05
+
+### Changed
+
+- **Every marketing-kit logo download saves a PNG.** A logo whose only file is an SVG used to download the SVG; the new lazy `svg-png` controller now draws it to a transparent PNG in the browser on the click, at the logo's own shape with its longer side 2000 px. A logo with a PNG file still links that file, and a failed draw saves the SVG. See `docs/SITE_FOOTER.md`, "The marketing kit".
+
 ## 0.146.0 — 2026-11-28
 
 ### Added
