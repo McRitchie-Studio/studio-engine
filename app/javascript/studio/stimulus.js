@@ -68,6 +68,7 @@ export const schema = {
 // So is the talk-to-agent modal: its links are real links, and with its
 // controller failed each one opens its href (data-studio-controller-failed="talk-to-agent").
 // So is copy-text: a colour whose controller failed still shows its hex to select.
+// So is svg-png: a download whose controller failed saves the SVG its href names.
 // So is the page header: its tabs are links, and a row whose controller failed
 // keeps its bar at all times (data-studio-controller-failed="page-header").
 // So is the carousel: its track is a native scroll row, and one whose controller
@@ -92,6 +93,7 @@ export const LAZY = {
   "microphone-chip": () => import("studio/controllers/microphone_chip_controller"),
   "voice-recorder": () => import("studio/controllers/voice_recorder_controller"),
   "copy-text": () => import("studio/controllers/copy_text_controller"),
+  "svg-png": () => import("studio/controllers/svg_png_controller"),
   "page-header": () => import("studio/controllers/page_header_controller"),
   "carousel": () => import("studio/controllers/carousel_controller"),
   "carousel-captions": () => import("studio/controllers/carousel_captions_controller"),

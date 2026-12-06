@@ -128,6 +128,10 @@ class MarketingKitIntegrationTest < ActionDispatch::IntegrationTest
     assert_select "[data-test='kit-logos'] img[src=?]", "/#{FILES}/mark-light.svg?kit"
     assert_select "[data-test='kit-logos'] a[download][href=?]", "/#{FILES}/mark-light.svg", text: "Download Light"
     assert_select "[data-test='kit-logos'] a[download][href=?]", "/#{FILES}/mark-dark.png", text: "Download Dark"
+    # The SVG-only tone is drawn to a PNG on the click; the one with a PNG links it plainly.
+    assert_select "a[href=?][data-studio-controller='svg-png'][data-svg-png-name-value='mark-light.png']" \
+                  "[data-studio-action='click->svg-png#download']", "/#{FILES}/mark-light.svg"
+    assert_select "a[href=?][data-studio-controller]", "/#{FILES}/mark-dark.png", count: 0
   end
 
   test "the wordmark and the footer's lockup are the logos, each with both tones" do

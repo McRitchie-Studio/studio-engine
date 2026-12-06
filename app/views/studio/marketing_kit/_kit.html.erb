@@ -31,7 +31,14 @@
               <% end %>
               <div class="mkit-downloads">
                 <% logo[:tones].each do |tone| %>
-                  <a href="<%= tone[:href] %>" download class="mkit-download"><%= tone[:label] %></a>
+                  <% if tone[:png_name] %>
+                    <%# Only an SVG is there: svg-png draws the PNG on the click. %>
+                    <a href="<%= tone[:href] %>" download class="mkit-download"
+                       data-studio-controller="svg-png" data-svg-png-name-value="<%= tone[:png_name] %>"
+                       data-studio-action="click->svg-png#download"><%= tone[:label] %></a>
+                  <% else %>
+                    <a href="<%= tone[:href] %>" download class="mkit-download"><%= tone[:label] %></a>
+                  <% end %>
                 <% end %>
               </div>
             </div>

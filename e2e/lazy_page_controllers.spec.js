@@ -35,6 +35,7 @@ const PAGES = [
   ["microphone-chip", "/lab/voice_capture", "microphone_chip_controller"],
   ["voice-recorder", "/lab/voice_capture", "voice_recorder_controller"],
   ["copy-text", "/lab/marketing_kit", "copy_text_controller"],
+  ["svg-png", "/lab/marketing_kit", "svg_png_controller"],
   ["page-header", "/lab/admin_models/users", "page_header_controller"],
   ["carousel", "/lab/carousel", "carousel_controller"],
   ["carousel-captions", "/lab/carousel_cascade", "carousel_captions_controller"],
