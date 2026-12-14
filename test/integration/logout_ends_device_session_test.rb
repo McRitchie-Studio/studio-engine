@@ -167,6 +167,9 @@ class LogoutEndsDeviceSessionTest < ActionDispatch::IntegrationTest
   end
 
   test "a cookie from before this change still signs in, and gets a sid" do
+    # Inside the grace, whatever today's date is: the shipped default is a fixed day.
+    grace = Studio::UserSession.legacy_grace_until
+    Studio::UserSession.legacy_grace_until = 1.day.from_now
     # A pre-deploy cookie: signed in while the app had no sid columns.
     set_revocation_columns(false)
     pre = open_session
@@ -183,6 +186,7 @@ class LogoutEndsDeviceSessionTest < ActionDispatch::IntegrationTest
     pre.get "/logout"
     assert_equal "visitor", replay(captured).response.body, "and from then on its logout ends it"
   ensure
+    Studio::UserSession.legacy_grace_until = grace
     set_revocation_columns(true)
   end
 
