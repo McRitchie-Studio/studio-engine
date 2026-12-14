@@ -76,10 +76,10 @@ class KnowledgeDocTest < ActiveSupport::TestCase
   end
 
   test "access map normalizes keys and rejects unknown levels" do
-    doc = doc!(access: { "Samson " => "FULL", "dawn" => "aware" })
-    assert_equal({ "samson" => "full", "dawn" => "aware" }, doc.access)
+    doc = doc!(access: { "Mason " => "FULL", "hank" => "aware" })
+    assert_equal({ "mason" => "full", "hank" => "aware" }, doc.access)
 
-    invalid = Doc.new(title: "x", entity: "e", access: { "dawn" => "partial" })
+    invalid = Doc.new(title: "x", entity: "e", access: { "hank" => "partial" })
     refute invalid.valid?
     assert invalid.errors[:access].any?
   end
@@ -87,23 +87,23 @@ class KnowledgeDocTest < ActiveSupport::TestCase
   # --- the three access levels ----------------------------------------------
 
   test "access_for defaults to none and drives visibility" do
-    doc = doc!(access: { "samson" => "full", "dawn" => "aware" })
+    doc = doc!(access: { "mason" => "full", "hank" => "aware" })
 
-    assert_equal "full",  doc.access_for(:samson)
-    assert_equal "aware", doc.access_for("dawn")
+    assert_equal "full",  doc.access_for(:mason)
+    assert_equal "aware", doc.access_for("hank")
     assert_equal "none",  doc.access_for("steffon")
 
-    assert doc.full_for?(:samson)
-    refute doc.full_for?(:dawn)
-    assert doc.visible_to?(:dawn), "aware means the agent may know it exists"
+    assert doc.full_for?(:mason)
+    refute doc.full_for?(:hank)
+    assert doc.visible_to?(:hank), "aware means the agent may know it exists"
     refute doc.visible_to?(:steffon)
   end
 
   test "access_for normalizes the queried agent like writes normalize keys" do
-    doc = doc!(access: { "samson" => "full" })
-    assert_equal "full", doc.access_for("SAMSON"),
+    doc = doc!(access: { "mason" => "full" })
+    assert_equal "full", doc.access_for("MASON"),
       "a capitalized Studio.knowledge_agents roster entry must not read none"
-    assert_equal "full", doc.access_for(" Samson ")
+    assert_equal "full", doc.access_for(" Mason ")
   end
 
   test "same-second same-name uploads get distinct keys" do

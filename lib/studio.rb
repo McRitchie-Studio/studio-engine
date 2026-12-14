@@ -1668,7 +1668,7 @@ module Studio
   # Knowledge layer — the S3-backed document store + /admin/knowledge browser
   # (Studio::KnowledgeDoc). Routes are opt-in like every route surface.
   # knowledge_agents is the roster of agent slugs the intake UI offers
-  # per-agent access selects for (e.g. %w[samson dawn] on Industries); the
+  # per-agent access selects for (e.g. %w[mason hank]); the
   # access map itself accepts any agent slug regardless.
   mattr_accessor :draw_knowledge_routes, default: false
   mattr_accessor :knowledge_agents,      default: []
