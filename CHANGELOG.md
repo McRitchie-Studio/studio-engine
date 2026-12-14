@@ -4734,8 +4734,8 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This pro
 ### Added
 
 - **Knowledge layer primitive** — `Studio::KnowledgeDoc` + `/admin/knowledge`:
-  an S3-backed document store for an entity's business knowledge, built for the
-  McRitchie Industries acquisition agents (Samson/Dawn) but app-agnostic.
+  an S3-backed document store for an entity's business knowledge, readable by
+  its agents and app-agnostic.
   One row per document: entity, implicit folder `path` (the S3 key mirrors it,
   so the bucket stays human-browsable), category, `document_date` (the as-of
   date, distinct from upload time), `inbox → filed → superseded` lifecycle, and

@@ -75,7 +75,7 @@ class KnowledgePrimitiveTest < ActiveSupport::TestCase
     @old_prefix = Studio.s3_bucket_prefix
     @old_agents = Studio.knowledge_agents
     Studio.s3_bucket_prefix = "mcritchie-industries"
-    Studio.knowledge_agents = %w[samson dawn]
+    Studio.knowledge_agents = %w[mason hank]
   end
 
   teardown do
@@ -90,19 +90,19 @@ class KnowledgePrimitiveTest < ActiveSupport::TestCase
   # --- rows + chips ----------------------------------------------------------
 
   test "each doc row carries id=knowledge-doc-<id> and its access chips" do
-    doc = doc!(title: "LOI", access: { "samson" => "full", "dawn" => "aware" }, status: "filed")
+    doc = doc!(title: "LOI", access: { "mason" => "full", "hank" => "aware" }, status: "filed")
     html = render_browser(docs: [doc])
 
     assert_includes html, %(id="knowledge-doc-#{doc.id}")
     assert_includes html, "knowledge-chip-full"
     assert_includes html, "knowledge-chip-aware"
-    assert_includes html, "samson · full"
-    assert_includes html, "dawn · aware"
+    assert_includes html, "mason · full"
+    assert_includes html, "hank · aware"
     assert_includes html, "knowledge-status-filed"
   end
 
   test "chip styles come from the shared partial, defined exactly once" do
-    doc = doc!(title: "LOI", access: { "samson" => "full" })
+    doc = doc!(title: "LOI", access: { "mason" => "full" })
     html = render_browser(docs: [doc])
 
     assert_equal 1, html.scan("border-radius: 9999px").size,
@@ -160,9 +160,9 @@ class KnowledgePrimitiveTest < ActiveSupport::TestCase
 
     assert_includes html, %(id="knowledge-upload")
     assert_includes html, "multipart/form-data"
-    assert_includes html, %(id="knowledge-access-samson")
-    assert_includes html, %(id="knowledge-access-dawn")
-    assert_includes html, "knowledge_doc[access][samson]"
+    assert_includes html, %(id="knowledge-access-mason")
+    assert_includes html, %(id="knowledge-access-hank")
+    assert_includes html, "knowledge_doc[access][mason]"
   end
 
   test "an unconfigured bucket renders the loud warning instead of a working form" do

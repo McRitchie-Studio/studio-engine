@@ -157,7 +157,7 @@ module Studio
                         .permit(:title, :entity, :path, :category, :summary,
                                 :document_date, :source_note, :status,
                                 :expectation_id, access: {})
-      # The access map arrives as {"samson" => "full", ...}; drop blanks so an
+      # The access map arrives as {"mason" => "full", ...}; drop blanks so an
       # untouched select doesn't write a "none" the map means by absence anyway.
       if permitted[:access]
         permitted[:access] = permitted[:access].to_h.reject { |_agent, level| level.blank? }
