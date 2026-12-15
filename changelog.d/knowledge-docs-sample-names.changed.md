@@ -1,1 +1,0 @@
-- **Knowledge layer comments and tests use current sample agent names.** Wording only; no behaviour changes, and consumers need do nothing.

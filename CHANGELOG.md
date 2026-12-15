@@ -4,6 +4,12 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This pro
 
 ## Unreleased
 
+## 0.147.1 — 2026-12-14
+
+### Changed
+
+- **Knowledge layer comments and tests use current sample agent names.** Wording only; no behaviour changes, and consumers need do nothing.
+
 ## 0.147.0 — 2026-12-05
 
 ### Changed
