@@ -8,7 +8,7 @@ gemspec
 # (>= 1.19.3, the line that fixed 3 CVEs: 1 HIGH regex-backtracking + 2 MEDIUM
 # XSLT / xmlC14NExecute). This gem still does NOT declare nokogiri as a runtime
 # dependency — it arrives via Rails in the consuming app. Tracked in
-# the 2026-05-17 security audit (kept in private records).
+# SECURITY-AUDIT-2026-05-17.md.
 #
 # It is also not declared as a test dependency, but test/views/user_nav_test.rb
 # now requires it directly to walk rendered markup. That resolves today because
