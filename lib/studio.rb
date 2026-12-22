@@ -799,7 +799,7 @@ module Studio
   #
   #   config.draw_admin_emails_routes = true
   #
-  # Gates only the PAGE. Studio::EmailImage's registry and its inherited-default
+  # Gates only the PAGE. Studio::EmailCatalog's registry and its inherited-default
   # resolution are always on, so an app sends branded email either way.
   mattr_accessor :draw_admin_emails_routes, default: false
 
@@ -2460,7 +2460,7 @@ module Studio
       #
       # This gates only the PAGE. The registry and the two-layer image resolution
       # are always on, and the engine's own UserMailer already calls
-      # Studio::EmailImage.resolved_url — so an app is branded on day one whether
+      # Studio::EmailCatalog.resolved_url — so an app is branded on day one whether
       # or not it draws the page.
       if Studio.draw_admin_emails_routes
         get    "admin/emails",          to: "studio/emails#index", as: :admin_emails

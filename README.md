@@ -375,7 +375,7 @@ the navbar, in the pinned stack so a table's sticky header sits under it
       links: [{ label: "Epics", href: epics_path }] %>
 ```
 
-`actions_html:` is deprecated for one release; the decision rule for which kind a link is
+`actions_html:` is gone; the strict locals refuse it. The decision rule for which kind a link is
 lives in [`docs/PAGE_HEADER.md`](docs/PAGE_HEADER.md#the-four-kinds-of-control).
 
 A plain-CSS app (no engine Tailwind build) sets `config.page_header_self_styled = true`, and
@@ -1616,9 +1616,6 @@ Every keyword is optional, and omitting one on a re-register **keeps** the
 existing value — attach a preview to an inherited email, or relabel it, without
 restating its artwork. An unknown `type` falls back to `:transactional` rather
 than raising.
-
-> `Studio::EmailImage` is the old name for this module and still works as a
-> delegating shim. It is deprecated; prefer `Studio::EmailCatalog`.
 
 ### Layered banners — a background image with live text on it
 

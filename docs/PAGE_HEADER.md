@@ -47,7 +47,6 @@ from the pinned stack ([`NAVBAR_SETUP.md`](NAVBAR_SETUP.md#reading-the-pinned-st
 | `menu`, `menu_label` | Related pages elsewhere, `[{ label:, href:, data: }]`, behind one neutral button. The label is "Links" by default. |
 | `action` | The page's one primary action, `{ label:, href:, data: }`. Rightmost. |
 | `tools_html` | Local-only and dev controls, after the action, muted. |
-| `actions_html` | **Deprecated.** Free HTML after the pill group. It renders for one more release and warns in development. Use the locals above. |
 | `links` | The page's other links, `[{ label:, href:, current: }]`, on a line of their own at the foot of the row. They stick with it. |
 | `links_label` | That line's accessible name. The default is "More links". |
 | `data` | Data attributes for the row, such as the page's own `studio_controller`. |
@@ -135,10 +134,8 @@ The menu is a disclosure, not an ARIA menu: a button and a list of links that Ta
 
 ### Moving off actions_html
 
-`actions_html` renders for one more release, where it always stood: after the pill group,
-before the menu. In development, the first render that passes it writes one warning to the
-log for each call site (`Studio::PageHeader.deprecate_actions_html`). Other environments
-say nothing. Move each control to its kind: a pill group of views to `tabs:`, a "Links"
+`actions_html` is gone (task engine-deprecation-ledger). The strict locals refuse it, so a
+render that still passes it raises. Move each control to its kind: a pill group of views to `tabs:`, a "Links"
 dropdown to `menu:`, a primary button to `action:`, local-only controls to `tools_html:`,
 and a badge or count to `meta:`.
 

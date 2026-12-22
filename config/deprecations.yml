@@ -1,0 +1,57 @@
+# The engine's deprecation ledger: one row per shim that keeps an old way working
+# while callers move to the new one (refactor review H1, 2026-11-06). The hub's
+# ledger (mcritchie-studio config/deprecations.yml) is the same shape.
+#
+# A row lives at least 14 days or 2 engine releases, whichever is longer (Alex
+# McRitchie's ruling, 2026-11-06). After expires_on (a Denver date), the engine's
+# test/lib/deprecation_ledger_test.rb fails while `callers` (a Ruby regular
+# expression) still matches a tracked file in THIS repo. Move the callers, delete
+# the shim, and keep the row: its past date then guards against the old way
+# coming back. `paths` narrows the scan to path prefixes. The scan skips
+# db/migrate, CHANGELOG.md, changelog.d and this file.
+# Reader: test/support/deprecation_ledger.rb.
+#
+# A row counts only the engine's own tree. Consumer callers are each app's own
+# ledger's business; `note` names the ones known when the row was written.
+
+deprecations:
+  # ── Retired: the shim is gone; the row keeps it gone ──────────────────────────
+  - name: studio/_page_header actions_html local
+    owner: shannon
+    replacement: "tabs: or anchors:, menu:, action: and tools_html: (docs/PAGE_HEADER.md)"
+    since: 2026-11-06
+    expires_on: 2026-11-20
+    callers: '\bactions_html\b'
+    paths: [app/views/studio/_page_header.html.erb, test/dummy/app/views/e2e_lab/page_header.html.erb]
+    note: Retired 2026-12-21 (task engine-deprecation-ledger). The strict locals now refuse it.
+
+  - name: Studio::EmailImage alias
+    owner: carl
+    replacement: Studio::EmailCatalog
+    since: 2026-08-10
+    expires_on: 2026-08-24
+    callers: '\bEmailImage\b'
+    note: Retired 2026-12-21 (task engine-deprecation-ledger). No consumer's accepted named it.
+
+  # ── Live: callers remain until expires_on ─────────────────────────────────────
+  - name: Studio::PageHeader warning hooks (warning_enabled?, deprecate_actions_html)
+    owner: shannon
+    replacement: Nothing; drop the stub. A page that passes actions_html now raises.
+    since: 2026-12-21
+    expires_on: 2027-01-18
+    callers: '\bdeprecate_actions_html\b'
+    note: >-
+      Inert since engine-deprecation-ledger. Consumer tests still stub them, and Minitest
+      cannot stub a missing method: turf-monster test/integration/page_headers_test.rb
+      must drop its stub first (the hub's five header tests guard it already).
+
+  - name: components/_badge partial
+    owner: shannon
+    replacement: Studio::BadgeComponent
+    since: 2026-11-06
+    expires_on: 2027-02-15
+    callers: '[\x22\x27]components/badge[\x22\x27]'
+    paths: [app/]
+    note: >-
+      Promised for one release and kept for about 47. The engine's own six callers move
+      with the hub's (hub row of the same name), then the partial goes.

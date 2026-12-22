@@ -109,7 +109,7 @@ module Studio
         studio/montserrat-latin-ext.woff2
       ]
 
-      # The INHERITED default email banners (Studio::EmailImage). They ride the
+      # The INHERITED default email banners (Studio::EmailCatalog). They ride the
       # gem so a brand-new app sends branded email on day one with an empty S3
       # bucket. Enumerated from disk rather than listed by hand so adding a
       # default is a one-file change. Sprockets hosts (mcritchie-studio,

@@ -10,9 +10,9 @@ module Studio
   # banner-image half. turf-monster then deletes its copy instead of running two
   # email pages side by side.
   #
-  # Was Studio::EmailImage, which is now a delegating shim — see
-  # app/services/studio/email_image.rb. The old name outlived its meaning the
-  # moment an entry carried a type and a preview builder alongside its image.
+  # Its older image-only name is gone (config/deprecations.yml). That name outlived
+  # its meaning the moment an entry carried a type and a preview builder alongside
+  # its image.
   #
   # ## Two layers: inherited default, app-owned override
   #
@@ -702,7 +702,7 @@ module Studio
     # "the admin-managed override, or nil", and callers were written to fall back
     # themselves. turf-monster's mailer is the live example:
     #
-    #   @banner_url = Studio::EmailImage.url(:magic_link) || email_banner_url("magic-link-banner.jpg")
+    #   @banner_url = Studio::EmailCatalog.url(:magic_link) || email_banner_url("magic-link-banner.jpg")
     #
     # Making `url` resolve to the engine default would make that `||` dead code
     # and silently replace turf-monster's own branded 1200x600 banner with the
