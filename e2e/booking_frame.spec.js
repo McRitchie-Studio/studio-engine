@@ -25,6 +25,13 @@ const isGoogle = (url) => url.hostname === "calendar.google.com";
 const frame = (page) => page.locator("iframe[data-booking-frame]");
 const dialog = (page) => page.locator("dialog[data-booking-dialog]");
 
+// THE BOOKING CONTROLLER IS LAZY (studio/stimulus imports it the first time it
+// sees one), so it can connect after the window's `load`. Until it has, a
+// booking link is a plain link and a click on it navigates away. One Engine CI
+// run lost that race. Wait for the flag studio/booking's installBookingPopup
+// sets, the handler's own proof it is listening, before clicking a booking link.
+const bookingArmed = (page) => page.waitForFunction(() => window.__studioBookingPopupArmed === true);
+
 async function stubGoogle(page) {
   const asked = [];
   await blockOffsiteRequests(page);
@@ -200,6 +207,7 @@ test("a booking link opens the popup in place, centred, and Escape closes it", a
 
   await expect(dialog(page)).toBeHidden();
   await page.waitForLoadState("load");
+  await bookingArmed(page);
   expect(asked).toEqual([]);
 
   await page.locator("footer[data-site-footer] a[data-booking-popup]").click();
@@ -277,6 +285,7 @@ test("with focus inside the frame Escape cannot close the popup, and Close and t
   await page.setViewportSize({ width: 1280, height: 900 });
   await stubGoogle(page);
   await page.goto("/lab/site_footer");
+  await bookingArmed(page);
   await page.locator("footer[data-site-footer] a[data-booking-popup]").click();
   await expect(dialog(page)).toBeVisible();
 
@@ -308,6 +317,7 @@ test("on a page that shows the inline frame, a booking link goes to that frame i
   await link.scrollIntoViewIfNeeded();
   // Scrolling to the footer passes the frame, which is what asks Google for it.
   await expect(frame(page)).toHaveAttribute("src", /gv=true$/);
+  await bookingArmed(page);
 
   await link.click();
 
@@ -337,6 +347,7 @@ test("a booking link that jumps to a frame never scrolled to asks Google once", 
   expect(await frame(page).getAttribute("src")).toBeNull();
   expect(asked).toEqual([]);
   await expect(frame(page)).not.toBeInViewport();
+  await bookingArmed(page);
 
   // The click assigns src and scrolls to the frame, which then enters the
   // viewport under a still-armed observer. That second arrival must not ask
@@ -400,6 +411,7 @@ test("a page's own booking link opens the same popup, and the backdrop closes it
   await page.setViewportSize({ width: 1280, height: 900 });
   await stubGoogle(page);
   await page.goto("/lab/site_footer");
+  await bookingArmed(page);
 
   await page.locator("a.lab-booking-link[data-booking-popup]").click();
   await expect(dialog(page)).toBeVisible();
@@ -457,6 +469,8 @@ test("with no dialog on the page, or on a modified click, the link's href is the
   await page.goto("/lab/site_footer");
   const link = page.locator("footer[data-site-footer] a[data-booking-popup]");
   await expect(link).toHaveAttribute("href", "/lab/site_footer/schedule");
+  // NOT VACUOUS: the handler is listening, so what follows is it standing aside.
+  await bookingArmed(page);
 
   // A modified click is left to the browser: a new tab on the booking page, no
   // dialog here, and this page stays where it is.
@@ -475,6 +489,7 @@ test("the popup still opens after a Turbo visit, and is not restored open", asyn
   await page.setViewportSize({ width: 1280, height: 900 });
   const asked = await stubGoogle(page);
   await page.goto("/lab/site_footer");
+  await bookingArmed(page);
   await page.evaluate(() => { window.__sameDocument = true; });
 
   await page.locator("footer[data-site-footer] a[href='/lab/site_footer/terms']").click();
