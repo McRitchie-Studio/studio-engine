@@ -3,8 +3,6 @@
 require "test_helper"
 require "action_view"
 require "nokogiri"
-require "logger"
-require "stringio"
 require_relative "../../lib/studio/page_header"
 
 # [unit] studio/_page_header's four kinds of right-side control (docs/PAGE_HEADER.md,
@@ -137,83 +135,18 @@ class PageHeaderControlsTest < Minitest::Test
     assert_nil render_row(menu: [], action: nil, tools_html: "").at_css(".page-header-actions")
   end
 
-  def test_the_deprecated_actions_html_still_renders_before_the_menu
-    doc = render_row(actions_html: "<a href='/x' id='old'>Export</a>".html_safe, menu: MENU, action: ACTION)
-    cluster = doc.at_css(".page-header-actions")
-
-    assert_equal "old", cluster.element_children.first["id"]
-    assert_equal %w[menu action], kinds_of(doc)
-  end
-end
-
-# The deprecation note: development only, once per call site.
-class PageHeaderDeprecationTest < Minitest::Test
-  def setup
-    Studio::PageHeader.reset_warnings!
-    @out = StringIO.new
-    @logger = Logger.new(@out)
-  end
-
-  def teardown
-    Studio::PageHeader.reset_warnings!
-  end
-
-  def test_development_warns_once_per_call_site
-    assert Studio::PageHeader.deprecate_actions_html(site: "app/views/tasks/_board.html.erb:259", env: "development", logger: @logger)
-    refute Studio::PageHeader.deprecate_actions_html(site: "app/views/tasks/_board.html.erb:259", env: "development", logger: @logger)
-    assert Studio::PageHeader.deprecate_actions_html(site: "app/views/agents/index.html.erb:19", env: "development", logger: @logger)
-
-    lines = @out.string.lines.grep(/actions_html is deprecated/)
-    assert_equal 2, lines.size
-    assert_match(%r{Called from app/views/tasks/_board\.html\.erb:259}, lines.first)
-    assert_match(/menu:, action: and tools_html:/, lines.first)
-    assert_match(/WARN/, lines.first)
-  end
-
-  def test_other_environments_say_nothing
-    %w[test production staging].each do |env|
-      refute Studio::PageHeader.deprecate_actions_html(site: "x:1", env: env, logger: @logger), env
+  # actions_html is gone (task engine-deprecation-ledger): the strict locals refuse it,
+  # so a host still passing free HTML fails loudly instead of rendering it.
+  def test_actions_html_is_refused
+    error = assert_raises(ActionView::Template::Error) do
+      render_row(actions_html: "<a href='/x'>Export</a>".html_safe, menu: MENU)
     end
-    assert_empty @out.string
+    assert_match(/actions_html/, error.message)
   end
 
-  def test_no_logger_says_nothing
-    refute Studio::PageHeader.deprecate_actions_html(site: "x:1", env: "development", logger: nil)
-  end
-
-  # Rendered with actions_html in development, the partial writes the note once,
-  # naming the call site. The partial reads Rails' env and logger, so a stand-in Rails
-  # supplies them for this one test.
-  def test_the_partial_writes_the_note_when_actions_html_is_passed_in_development
-    with_rails(env: "development", logger: @logger) do
-      view = ActionView::Base.with_empty_template_cache.new(
-        ActionView::LookupContext.new([PageHeaderControlsTest::VIEWS]), {}, nil
-      )
-      view.render(partial: "studio/page_header", locals: { title: "A", action: { label: "New", href: "/n" } })
-      assert_empty @out.string, "a render with no actions_html says nothing"
-      view.render(partial: "studio/page_header", locals: { title: "A", actions_html: "<a>x</a>".html_safe })
-    end
-
-    assert_equal 1, @out.string.lines.grep(/actions_html is deprecated/).size
-  end
-
-  private
-
-  def with_rails(env:, logger:)
-    had = defined?(::Rails)
-    unless had
-      Object.const_set(:Rails, Module.new)
-    end
-    rails = ::Rails
-    saved = %i[env logger].to_h { |name| [name, rails.respond_to?(name) ? rails.method(name) : nil] }
-    rails.define_singleton_method(:env) { env }
-    rails.define_singleton_method(:logger) { logger }
-    yield
-  ensure
-    if had
-      saved.each { |name, original| original ? rails.define_singleton_method(name, original) : rails.singleton_class.send(:remove_method, name) }
-    else
-      Object.send(:remove_const, :Rails)
-    end
+  # The two inert hooks stay until their ledger row expires: consumer tests stub them.
+  def test_the_old_warning_hooks_are_inert
+    refute Studio::PageHeader.warning_enabled?
+    refute Studio::PageHeader.deprecate_actions_html(site: "x:1")
   end
 end

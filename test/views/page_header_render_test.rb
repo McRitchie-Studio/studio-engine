@@ -89,7 +89,7 @@ class PageHeaderRenderTest < Minitest::Test
   end
 
   def test_actions_stand_where_the_tabs_would
-    doc = render_row(title: "Survey", actions_html: "<a href='/x'>Export</a>".html_safe)
+    doc = render_row(title: "Survey", action: { label: "Export", href: "/x" })
 
     assert_equal "Export", doc.at_css(".page-header-actions a").text
   end
@@ -169,7 +169,7 @@ class PageHeaderRenderTest < Minitest::Test
   end
 
   def test_tabs_and_one_action_render_together_on_the_right
-    doc = render_row(title: "Deployments", label: "Views", tabs: TABS, actions_html: "<a href='/new'>New Task</a>".html_safe)
+    doc = render_row(title: "Deployments", label: "Views", tabs: TABS, action: { label: "New Task", href: "/new" })
 
     assert_equal %w[Users Teams], doc.css(".page-header-tabs a").map(&:text)
     assert_equal "New Task", doc.at_css(".page-header-actions a").text

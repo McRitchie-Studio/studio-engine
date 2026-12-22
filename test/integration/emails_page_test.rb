@@ -1015,8 +1015,8 @@ class EmailsPageTest < ActiveSupport::TestCase
   # effect: every listener is ownership-guarded, and the unguarded form appears
   # NOWHERE on a page that renders more than one row.
   test "no row applies a crop unconditionally — every listener is ownership-guarded" do
-    stub_module(Studio::EmailImage, :record) { |_key| nil }
-    stub_module(Studio::EmailImage, :default_asset_path) { |_key| "/assets/emails/magic-link.gif" }
+    stub_module(Studio::EmailCatalog, :record) { |_key| nil }
+    stub_module(Studio::EmailCatalog, :default_asset_path) { |_key| "/assets/emails/magic-link.gif" }
 
     html = render_show
 
