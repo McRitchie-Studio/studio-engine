@@ -58,12 +58,29 @@ class LocalReviewJsonMintTest < ActionDispatch::IntegrationTest
     Studio::Link.delete_all
     User.delete_all
     @original_origins = Studio.local_review_board_origins
+    @original_ttl = Studio.local_review_ttl
     Studio.local_review_board_origins = [ BOARD ]
     Rails.application.routes.url_helpers.login_path # pin the route draw (see the redirect suite)
   end
 
   def teardown
     Studio.local_review_board_origins = @original_origins
+    Studio.local_review_ttl = @original_ttl
+  end
+
+  test "[unit] the JSON mint lives for Studio.local_review_ttl, in the row and in the answer" do
+    mint
+
+    expires_at = Time.iso8601(JSON.parse(response.body)["expires_at"])
+    assert_in_delta 24.hours.from_now.to_f, expires_at.to_f, 5
+    assert_in_delta 24.hours.from_now.to_f, Studio::Link.last.expires_at.to_f, 5
+  end
+
+  test "[unit] the JSON mint honors a configured Studio.local_review_ttl" do
+    Studio.local_review_ttl = 2.hours
+    mint
+
+    assert_in_delta 2.hours.from_now.to_f, Time.iso8601(JSON.parse(response.body)["expires_at"]).to_f, 5
   end
 
   def mint(origin: BOARD, env: {})
