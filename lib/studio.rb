@@ -1566,6 +1566,13 @@ module Studio
   # whose operator is not the first seeded account at that role.
   mattr_accessor :local_review_email, default: nil
 
+  # How long a local-review magic link stays live. The operator is handed these
+  # links in chat, where one can sit for hours before he clicks it, so the
+  # production sign-in TTL (Studio.magic_link_ttl, 15 minutes) is too short.
+  # It is still single-use, and only ever minted behind local_tool_enabled?
+  # (non-production AND loopback). Emailed sign-in links keep magic_link_ttl.
+  mattr_accessor :local_review_ttl, default: 24.hours
+
   # The ORIGINS whose pages may READ a local-review mint answered as JSON
   # (GET /_studio/local_review.json): the task board's Magic Link card mints
   # from the operator's local server and shows the link it got back. Any loopback

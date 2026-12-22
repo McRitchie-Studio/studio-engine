@@ -551,6 +551,16 @@ operator explicitly instead of relying on the derive.
 config.local_review_email = "someone@example.com" # nil (default) = derive
 ```
 
+The minted link is the standard single-use `/l/<token>`, with `return_to`
+stored in its `Studio::Link` row. It lives for `Studio.local_review_ttl`
+(default 24 hours), not the 15-minute `Studio.magic_link_ttl`, because agents
+hand these links to the operator in chat, where one can wait hours for a click.
+Emailed sign-in links keep `magic_link_ttl`.
+
+```ruby
+config.local_review_ttl = 24.hours # default
+```
+
 When you send a page for review, verify the WHOLE hop rather than the page:
 mint → confirm → POST consume → follow, and check the final URL is the review
 path **and** that it answered `200`. A bare `curl /admin/whatever` returning

@@ -28,6 +28,12 @@ module Studio
   # review redirects him to "/". The sign-in SUCCEEDS and he never sees the
   # page, which is what made the failure so quiet: a seeded admin works, so only
   # the operator's real address ever hit it.
+  #
+  # The link is the standard /l/<token> form, with return_to stored in the
+  # Studio::Link row, and it lives for Studio.local_review_ttl (default 24
+  # hours) rather than the 15-minute Studio.magic_link_ttl: agents hand these
+  # links to the operator in chat, where one can wait hours for a click. It is
+  # still single-use. Both answers (the redirect and the .json) mint the same way.
   class LocalReviewsController < ApplicationController
     include Studio::MagicLinkIssuing
 
@@ -48,7 +54,7 @@ module Studio
       # Studio::LinkToken.sanitize_path). Re-sanitizing here would be a second
       # spelling of a rule that already has one owner — and a mutation run
       # confirmed it guards nothing the store does not already guard.
-      token = issue_magic_link(email, params[:return_to])
+      token = issue_magic_link(email, params[:return_to], ttl: Studio.local_review_ttl)
       return render_minted_json(token) if request.format.json?
 
       redirect_to magic_link_url_for(token), allow_other_host: false

@@ -164,6 +164,16 @@ class MagicLinkRequestFailureTest < ActionDispatch::IntegrationTest
     assert_equal({ "success" => true }, JSON.parse(response.body))
   end
 
+  # task local-magic-link-lifetime: only the dev-only local review mint takes
+  # Studio.local_review_ttl. The emailed sign-in link keeps the short TTL.
+  test "[unit] the emailed sign-in link keeps Studio.magic_link_ttl, not local_review_ttl" do
+    post "/magic_link", params: { email: "new@example.com" }
+
+    link = Studio::Link.last
+    assert_in_delta Studio.magic_link_ttl.from_now.to_f, link.expires_at.to_f, 5
+    assert_operator link.expires_at, :<, Studio.local_review_ttl.from_now - 1.hour
+  end
+
   private
 
   def html_request(email)

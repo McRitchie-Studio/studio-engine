@@ -26,8 +26,9 @@ module Studio
     private
 
     # Mint a token. `return_to` is sanitized to a same-origin path by the store.
-    def issue_magic_link(email, return_to)
-      Studio::Link.create_magic_link(email: email, return_to: return_to).token
+    # `ttl` nil means the store's default, Studio.magic_link_ttl.
+    def issue_magic_link(email, return_to, ttl: nil)
+      Studio::Link.create_magic_link(email: email, return_to: return_to, ttl: ttl).token
     end
 
     # The URL that CONSUMES the token this app mints.

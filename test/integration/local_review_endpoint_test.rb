@@ -90,6 +90,7 @@ class LocalReviewEndpointTest < ActionDispatch::IntegrationTest
     User.delete_all
     @original_role = Studio.local_review_role
     @original_email = Studio.local_review_email
+    @original_ttl = Studio.local_review_ttl
     Studio.local_review_role = "admin"
     Studio.local_review_email = nil
     # Force the route set to DRAW here, under the test env. Rails 8.1 draws
@@ -103,6 +104,7 @@ class LocalReviewEndpointTest < ActionDispatch::IntegrationTest
   def teardown
     Studio.local_review_role = @original_role
     Studio.local_review_email = @original_email
+    Studio.local_review_ttl = @original_ttl
   end
 
   # --- 1 + 2. a real token, on the matching URL, carrying the review page ----
@@ -121,6 +123,37 @@ class LocalReviewEndpointTest < ActionDispatch::IntegrationTest
     assert_equal OPERATOR, link.email
     assert_equal "/admin/style", link.return_to,
       "the page under review must survive as return_to, or the button lands on the wrong page"
+  end
+
+  # --- the link lasts long enough to sit in chat (task local-magic-link-lifetime)
+
+  test "[unit] Studio.local_review_ttl defaults to 24 hours" do
+    assert_equal 24.hours, @original_ttl
+  end
+
+  test "[unit] the redirect mint lives for Studio.local_review_ttl, not magic_link_ttl" do
+    get "/_studio/local_review", params: { email: OPERATOR, return_to: "/admin/style" }
+
+    assert_response :redirect
+    assert_in_delta 24.hours.from_now.to_f, minted_link.expires_at.to_f, 5
+    assert_operator minted_link.expires_at, :>, Studio.magic_link_ttl.from_now + 1.minute
+  end
+
+  test "[unit] the redirect mint honors a configured Studio.local_review_ttl" do
+    Studio.local_review_ttl = 3.hours
+    get "/_studio/local_review", params: { email: OPERATOR, return_to: "/admin/style" }
+
+    assert_in_delta 3.hours.from_now.to_f, minted_link.expires_at.to_f, 5
+  end
+
+  test "[unit] a long-lived local review link is still single-use" do
+    get "/_studio/local_review", params: { email: OPERATOR, return_to: "/admin/style" }
+    token = URI.parse(response.location).path.split("/").last
+
+    assert Studio::Link.consume!(token)
+    assert_raises(Studio::Link::InvalidToken, "a second consume must be refused") do
+      Studio::Link.consume!(token)
+    end
   end
 
   # --- 3. no open redirect rides out on a sign-in link ------------------------
