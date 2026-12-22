@@ -4,6 +4,12 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This pro
 
 ## Unreleased
 
+## 0.148.0 — 2026-12-21
+
+### Added
+
+- **Local review magic links last 24 hours.** `/_studio/local_review` (the redirect and the `.json` answer) now mints its single-use `/l/<token>` link with `expires_at` set from the new `Studio.local_review_ttl` (default `24.hours`), so a link handed to the operator in chat still works hours later. Emailed sign-in links keep `Studio.magic_link_ttl` (15 minutes). The endpoint stays non-production and loopback-only. `Studio::MagicLinkIssuing#issue_magic_link` takes an optional `ttl:`. Consumers need do nothing; set `config.local_review_ttl` to change the lifetime.
+
 ## 0.147.1 — 2026-12-14
 
 ### Changed
