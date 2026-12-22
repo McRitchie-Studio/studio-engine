@@ -1,1 +1,0 @@
-- **The 2026-05-17 security audit left the public repo.** `SECURITY-AUDIT-2026-05-17.md` now lives in private records. The gem never shipped it, so a consumer does nothing.
