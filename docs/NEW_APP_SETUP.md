@@ -561,6 +561,17 @@ Emailed sign-in links keep `magic_link_ttl`.
 config.local_review_ttl = 24.hours # default
 ```
 
+`?forever=1` mints the **forever** kind instead (`kind: local_review`): no
+expiry, and it signs in on every click. `bin/task begin` saves one on the task
+so the board's Local URL card is one click in, every time. The JSON answer
+carries `"forever": true` and `"expires_at": null`. It is development-only:
+production refuses to mint it and to redeem it, and only a loopback request
+redeems it. Its row lives in the desk's own database, so it dies with the desk.
+The kind needs the CHECK widened by
+`AddLocalReviewToStudioLinksKindCheck`; until an app installs that migration
+(`bin/rails studio_engine:install:migrations && bin/rails db:migrate`), the
+forever mint falls back to the 24-hour link and says `"forever": false`.
+
 When you send a page for review, verify the WHOLE hop rather than the page:
 mint → confirm → POST consume → follow, and check the final URL is the review
 path **and** that it answered `200`. A bare `curl /admin/whatever` returning

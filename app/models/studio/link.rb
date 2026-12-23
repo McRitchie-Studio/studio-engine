@@ -25,12 +25,21 @@ module Studio
     # instead of an adapter error — see mint!.
     class MissingTable < StandardError; end
 
+    # A development-only kind (local_review) asked for in production.
+    class ProductionRefused < StandardError; end
+
     belongs_to :linkable, polymorphic: true, optional: true
 
     validates :kind, inclusion: { in: Studio::LinkToken::KINDS }
     validates :token, presence: true, uniqueness: true
 
-    scope :magic_links, -> { where(kind: "magic_link") }
+    # The sign-in links: the click flow (GET interstitial, POST consume) serves
+    # these. It holds the development-only local_review kind too, so an app
+    # that draws its own token route (turf-monster's /magic_link/<token>) on
+    # this scope redeems a desk's forever link with no change of its own. The
+    # production refusal does not depend on the scope: #live? and #consume!
+    # refuse a local_review row in production, whoever looked it up.
+    scope :magic_links, -> { where(kind: Studio::LinkToken::SIGN_IN_KINDS) }
     scope :referrals,   -> { where(kind: "referral") }
     scope :unconsumed,  -> { where(consumed_at: nil) }
     scope :live,        -> { where("expires_at IS NULL OR expires_at > ?", Time.current) }
@@ -68,6 +77,36 @@ module Studio
             expires_at: nil,
             metadata: { "target" => wanted }.compact
           )
+      end
+
+      # A DEVELOPMENT-ONLY sign-in link that never expires and signs in on every
+      # click: the link a task's Local URL card holds for a desk's page under
+      # review (task task-magic-link-forever). One live link per (email,
+      # return_to): a second mint for the same page answers the same row, so
+      # re-minting a desk's link never piles up bearer rows.
+      #
+      # Refused in production (ProductionRefused), and only reachable from
+      # Studio::LocalReviewsController behind Studio.local_tool_enabled?
+      # (non-production AND loopback). See .local_review_allowed? for the
+      # redeem half of the same rule.
+      def create_local_review_link(email:, return_to: nil)
+        raise ProductionRefused, "local_review links are development-only" unless local_review_allowed?
+
+        wanted_email = Studio::LinkToken.normalize_email(email)
+        wanted_path  = Studio::LinkToken.sanitize_path(return_to)
+        where(kind: "local_review").live.detect { |link| link.email == wanted_email && link.return_to == wanted_path } ||
+          mint!(
+            kind: "local_review",
+            expires_at: nil,
+            metadata: { "email" => wanted_email, "return_to" => wanted_path }.compact
+          )
+      end
+
+      # The one test for "may a local_review link exist here": never in
+      # production. Mint and redeem both ask it, so a forever row that reached a
+      # production database (a restored dump, a hand insert) still signs no one in.
+      def local_review_allowed?
+        !(defined?(Rails) && Rails.respond_to?(:env) && Rails.env.production?)
       end
 
       # Find by token + burn-if-single-use in one call. Raises InvalidToken for
@@ -117,6 +156,8 @@ module Studio
     # flips consumed_at, so a replay / double-submit loses the race and is
     # rejected. Reusable kinds (referral) only check expiry. Returns self.
     def consume!
+      raise InvalidToken, "local review links are development-only" if refused_here?
+
       if single_use?
         burned = self.class.unconsumed
                      .where(id: id)
@@ -151,6 +192,7 @@ module Studio
     # How a failed burn should be described. Only meaningful once #burn has
     # returned false (or on a link that was never burned at all).
     def dead_status
+      return :unknown if refused_here?
       return :used if single_use? && consumed?
       return :expired if expired?
 
@@ -163,6 +205,19 @@ module Studio
       Studio::LinkToken.single_use?(kind)
     end
 
+    def sign_in?
+      Studio::LinkToken.sign_in?(kind)
+    end
+
+    def local_review?
+      kind == "local_review"
+    end
+
+    # A development-only kind on a server that may not honour it (production).
+    def refused_here?
+      Studio::LinkToken.development_only?(kind) && !self.class.local_review_allowed?
+    end
+
     def expired?
       expires_at.present? && expires_at <= Time.current
     end
@@ -172,6 +227,8 @@ module Studio
     end
 
     def live?
+      return false if refused_here?
+
       !expired? && !(single_use? && consumed?)
     end
 

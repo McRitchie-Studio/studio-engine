@@ -13,7 +13,20 @@ module Studio
     # entry point.
     #   magic_link — single-use, short-lived passwordless sign-in / sign-up
     #   referral   — reusable, non-expiring share link owned by a User
-    KINDS = %w[magic_link referral].freeze
+    #   local_review — a DEVELOPMENT-ONLY sign-in link for a desk's page under
+    #                  review: never expires, signs in on every click. Minted
+    #                  only by Studio::LocalReviewsController behind
+    #                  Studio.local_tool_enabled?, refused in production at mint
+    #                  AND at redeem (Studio::Link.local_review_allowed?), and
+    #                  redeemed only from a loopback request.
+    KINDS = %w[magic_link referral local_review].freeze
+
+    # Kinds that SIGN SOMEONE IN through the /l/<token> click flow (the
+    # interstitial GET, then the POST). Referral links only redirect.
+    SIGN_IN_KINDS = %w[magic_link local_review].freeze
+
+    # The development-only kinds. Production refuses to mint or redeem them.
+    DEVELOPMENT_ONLY_KINDS = %w[local_review].freeze
 
     # Kinds burned on first successful consume. Referral links are reusable, so
     # they are deliberately NOT single-use.
@@ -48,6 +61,14 @@ module Studio
 
     def single_use?(kind)
       SINGLE_USE_KINDS.include?(kind.to_s)
+    end
+
+    def sign_in?(kind)
+      SIGN_IN_KINDS.include?(kind.to_s)
+    end
+
+    def development_only?(kind)
+      DEVELOPMENT_ONLY_KINDS.include?(kind.to_s)
     end
 
     def normalize_email(email)
