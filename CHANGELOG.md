@@ -4,6 +4,12 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This pro
 
 ## Unreleased
 
+## 0.149.0 — 2026-12-26
+
+### Added
+
+- **A forever local review link: `GET /_studio/local_review(.json)?forever=1`.** It mints the development-only `local_review` kind, which never expires and signs in on every click, so a task's Local URL card is one click in, every time. Production refuses to mint it and to redeem it, and only a loopback request redeems it. The JSON answer adds `kind` and `forever`. `Studio::Link.magic_links` now spans both sign-in kinds, so an app's own token route (turf-monster's `/magic_link/<token>`) redeems it with no change. Install the new migration `AddLocalReviewToStudioLinksKindCheck` (`bin/rails studio_engine:install:migrations && bin/rails db:migrate`) to widen `studio_links_kind_known`; until then the forever mint falls back to the 24-hour link and answers `"forever": false`.
+
 ## 0.148.0 — 2026-12-22
 
 ### Added
