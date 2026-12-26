@@ -39,6 +39,7 @@ module Studio
     # settled immediately rather than sent through a spinner that only POSTs to
     # learn the same thing.
     def preview_magic_link(link)
+      link = local_review_gate(link)
       return :live if link&.live?
 
       link_dead(resolve_link_click(link, status: dead_status_for(link)), link)
@@ -48,6 +49,7 @@ module Studio
     # POST. Burns first — the burn is atomic, so winning it IS the proof the
     # link was live — then acts on what the burn returned.
     def consume_magic_link(link)
+      link = local_review_gate(link)
       claimed = link.present? && link.burn
       outcome = resolve_link_click(link, status: claimed ? :claimed : dead_status_for(link))
 
@@ -60,6 +62,20 @@ module Studio
       else
         link_dead(outcome, link)
       end
+    end
+
+    # A development-only forever link (kind local_review) is honoured only where
+    # it was minted: a non-production server answering a loopback request — the
+    # same floor as Studio::LocalReviewsController, which mints it. Anywhere else
+    # the token reads as unknown, so a stray forever link pasted off the machine
+    # (or reached over a LAN-bound desk server) signs no one in and leaves the
+    # session untouched. Production refuses it a second time in the model
+    # (Studio::Link#live? / #consume!), so this gate is not the only one.
+    def local_review_gate(link)
+      return link unless link.respond_to?(:local_review?) && link.local_review?
+      return link if Studio.local_tool_enabled?(request_local: request.local?)
+
+      nil
     end
 
     def resolve_link_click(link, status:)

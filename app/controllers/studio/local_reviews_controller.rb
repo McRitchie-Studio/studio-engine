@@ -34,6 +34,16 @@ module Studio
   # hours) rather than the 15-minute Studio.magic_link_ttl: agents hand these
   # links to the operator in chat, where one can wait hours for a click. It is
   # still single-use. Both answers (the redirect and the .json) mint the same way.
+  #
+  # `?forever=1` mints the FOREVER kind instead (Studio::Link
+  # .create_local_review_link, kind local_review): no expiry, and it signs in on
+  # every click. `bin/task begin` saves it on the task so the board's Local URL
+  # card is one click in, every time. How a stray one is contained:
+  #   * minted only here, behind the floor below (never production, loopback only);
+  #   * refused at redeem in production by the model (#live? / #consume!), and
+  #     off loopback by Studio::LinkConsumption#local_review_gate;
+  #   * its row lives in the desk's own development database, which desk
+  #     removal drops, so the link dies with its desk.
   class LocalReviewsController < ApplicationController
     include Studio::MagicLinkIssuing
 
@@ -54,7 +64,12 @@ module Studio
       # Studio::LinkToken.sanitize_path). Re-sanitizing here would be a second
       # spelling of a rule that already has one owner — and a mutation run
       # confirmed it guards nothing the store does not already guard.
-      token = issue_magic_link(email, params[:return_to], ttl: Studio.local_review_ttl)
+      token =
+        if forever?
+          issue_forever_link(email, params[:return_to])
+        else
+          issue_magic_link(email, params[:return_to], ttl: Studio.local_review_ttl)
+        end
       return render_minted_json(token) if request.format.json?
 
       redirect_to magic_link_url_for(token), allow_other_host: false
@@ -63,6 +78,24 @@ module Studio
     private
 
     MISSING_EMAIL = "Add ?email=<your address> to mint a local review link."
+
+    def forever?
+      ActiveModel::Type::Boolean.new.cast(params[:forever]) == true
+    end
+
+    # A host that has not installed the widening migration
+    # (AddLocalReviewToStudioLinksKindCheck) refuses the local_review kind at its
+    # CHECK. That must not break the mint: it falls back to the 24-hour link, and
+    # the answer's `forever: false` and expiry say so.
+    def issue_forever_link(email, return_to)
+      Studio::Link.create_local_review_link(email: email, return_to: return_to).token
+    rescue ActiveRecord::CheckViolation => e
+      Rails.logger.warn(
+        "[Studio::LocalReviewsController] forever link refused by the database (#{e.class}); " \
+        "minting the 24-hour link. Run bin/rails studio_engine:install:migrations && bin/rails db:migrate."
+      )
+      issue_magic_link(email, return_to, ttl: Studio.local_review_ttl)
+    end
 
     # GET /_studio/local_review.json — the SAME mint, answered as data instead of
     # a redirect, so the task board's Magic Link card can SHOW the link it minted
@@ -86,7 +119,11 @@ module Studio
       response.set_header("Vary", "Origin")
       response.set_header("Cache-Control", "no-store")
       link = Studio::Link.find_by(token: token)
-      render json: { url: magic_link_url_for(token), expires_at: link&.expires_at&.utc&.iso8601 }
+      # `kind` and `forever` let a caller tell the forever link from the 24-hour
+      # one; an engine that predates the forever kind answers neither, which is
+      # how bin/magic-link knows to label the link with its expiry instead.
+      render json: { url: magic_link_url_for(token), expires_at: link&.expires_at&.utc&.iso8601,
+                     kind: link&.kind, forever: link.present? && link.expires_at.nil? }
     end
 
     def board_origin_allowed?(origin)

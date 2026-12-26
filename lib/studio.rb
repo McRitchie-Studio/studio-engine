@@ -1571,6 +1571,8 @@ module Studio
   # production sign-in TTL (Studio.magic_link_ttl, 15 minutes) is too short.
   # It is still single-use, and only ever minted behind local_tool_enabled?
   # (non-production AND loopback). Emailed sign-in links keep magic_link_ttl.
+  # The `?forever=1` mint (kind local_review) has no TTL at all and is never
+  # single-use; see Studio::Link.create_local_review_link.
   mattr_accessor :local_review_ttl, default: 24.hours
 
   # The ORIGINS whose pages may READ a local-review mint answered as JSON

@@ -5,6 +5,9 @@ module Studio
   #   magic_link → scanner-safe confirm interstitial (GET, inert) that auto-POSTs
   #                to #consume, the ONLY place the single-use token is burned +
   #                the recipient is signed in / signed up.
+  #   local_review → the development-only forever link: the same interstitial
+  #                and POST, but it never burns, so every click signs in.
+  #                Honoured only on a non-production server, from loopback.
   #   referral   → idempotent: capture attribution into a cookie + redirect to
   #                the link's target (or root). Reusable + safe to prefetch, so
   #                GET does the work (no POST step).
@@ -38,7 +41,7 @@ module Studio
       # inert — it never burns — and settles a dead link itself rather than
       # sending the visitor through a spinner that only POSTs to learn the same.
       @token = params[:token]
-      render :confirm if preview_magic_link(@link&.kind == "magic_link" ? @link : nil) == :live
+      render :confirm if preview_magic_link(@link&.sign_in? ? @link : nil) == :live
     end
 
     # POST /l/:token — authoritative magic-link consume. Only magic_link kinds are

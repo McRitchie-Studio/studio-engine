@@ -39,11 +39,20 @@ class StudioLinkTokenTest < Minitest::Test
   end
 
   def test_kinds
-    assert_equal %w[magic_link referral], Studio::LinkToken::KINDS
+    assert_equal %w[magic_link referral local_review], Studio::LinkToken::KINDS
     assert Studio::LinkToken.kind?("magic_link")
     assert Studio::LinkToken.kind?(:referral)
     refute Studio::LinkToken.kind?("nonsense")
     refute Studio::LinkToken.kind?(nil)
+  end
+
+  def test_local_review_signs_in_is_development_only_and_reusable
+    assert Studio::LinkToken.sign_in?("local_review")
+    assert Studio::LinkToken.sign_in?("magic_link")
+    refute Studio::LinkToken.sign_in?("referral")
+    assert Studio::LinkToken.development_only?("local_review")
+    refute Studio::LinkToken.development_only?("magic_link")
+    refute Studio::LinkToken.single_use?("local_review")
   end
 
   def test_single_use_only_for_magic_link

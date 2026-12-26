@@ -9,6 +9,7 @@ require "minitest/autorun"
 require "active_support/test_case"
 
 require_relative "../../db/migrate/20261108160001_add_engine_state_checks"
+require_relative "../../db/migrate/20261223120000_add_local_review_to_studio_links_kind_check"
 
 # The engine's two state columns hold the hub's state standard, pinned the way
 # the hub's test/models/state_check_constraints_test.rb pins its own: each
@@ -53,7 +54,18 @@ class EngineStateChecksTest < ActiveSupport::TestCase
     end
   end
 
-  def migrate = AddEngineStateChecks.new.migrate(:up)
+  # Every engine migration that writes one of these CHECKs, in order. A widening
+  # migration (AddLocalReviewToStudioLinksKindCheck) replaces its column's list.
+  def migrate
+    AddEngineStateChecks.new.migrate(:up)
+    AddLocalReviewToStudioLinksKindCheck.new.migrate(:up)
+  end
+
+  # The LATEST frozen list for each column: the widening migration's where one
+  # exists, else the original's.
+  def latest_frozen_lists
+    AddEngineStateChecks::CHECKS.merge("studio_links.kind" => AddLocalReviewToStudioLinksKindCheck::KINDS)
+  end
 
   def constraint(key)
     table, = key.split(".")
@@ -95,11 +107,29 @@ class EngineStateChecksTest < ActiveSupport::TestCase
     end
   end
 
-  test "[unit] the migration's frozen lists equal the models' constants" do
-    assert_equal REGISTRY.keys.sort, AddEngineStateChecks::CHECKS.keys.sort
+  test "[unit] the migrations' latest frozen lists equal the models' constants" do
+    assert_equal REGISTRY.keys.sort, latest_frozen_lists.keys.sort
     REGISTRY.each do |key, (_model, constant)|
-      assert_equal constant.call, AddEngineStateChecks::CHECKS.fetch(key), key
+      assert_equal constant.call, latest_frozen_lists.fetch(key), key
     end
+  end
+
+  test "[unit] the widening migration starts from the original list" do
+    assert_equal AddEngineStateChecks::CHECKS.fetch("studio_links.kind"),
+                 AddLocalReviewToStudioLinksKindCheck::PREVIOUS_KINDS
+  end
+
+  test "[integration] the widening migration's down restores the narrow list, refusing a local_review row" do
+    build_tables
+    migrate
+    insert("studio_links", row_for("studio_links.kind", "local_review"))
+
+    error = assert_raises(StandardError) { AddLocalReviewToStudioLinksKindCheck.new.migrate(:down) }
+    assert_match(/"local_review" \(1\)/, error.message)
+
+    connection.execute("DELETE FROM studio_links")
+    AddLocalReviewToStudioLinksKindCheck.new.migrate(:down)
+    assert_equal %w[magic_link referral], constraint_values("studio_links.kind")
   end
 
   test "[unit] each model's validation reads the registered constant" do
@@ -181,6 +211,7 @@ class EngineStateChecksTest < ActiveSupport::TestCase
   test "[integration] down removes both constraints" do
     build_tables
     migrate
+    AddLocalReviewToStudioLinksKindCheck.new.migrate(:down)
     AddEngineStateChecks.new.migrate(:down)
 
     REGISTRY.each_key { |key| assert_nil constraint(key), key }
