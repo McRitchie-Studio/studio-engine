@@ -250,3 +250,26 @@ test("install popup: once per document; a backdrop click closes; a snapshot neve
 
   assert.doesNotThrow(() => resetBookingDialog(bookingPage()))
 })
+
+// THE ARMED FLAG IS A PROMISE TO THE BROWSER LANE. e2e/booking_frame.spec.js
+// waits for window.__studioBookingPopupArmed before it clicks a booking link,
+// because the lazy controller can connect after `load` and a click before then
+// is a plain link (Engine CI run 51122721498, at 925d7a51). The wait only works
+// if the flag never reads true while the link's click is still unhandled: it
+// turns true in the same call that attaches the handler, and not before.
+test("install popup: the armed flag turns true in the call that attaches the link's click handler", () => {
+  const dialog = fakeDialog()
+  const doc = bookingPage({ dialog })
+  const win = fakeWindow()
+
+  assert.notEqual(win.__studioBookingPopupArmed, true, "nothing is armed before the install")
+  assert.equal(installBookingFrames(win, fakeDocument({})), true)
+  assert.notEqual(win.__studioBookingPopupArmed, true, "the frames' install does not arm the popup")
+
+  installBookingPopup(win, doc)
+  assert.equal(win.__studioBookingPopupArmed, true)
+  const link = click({ target: linkTarget })
+  doc.fire("click", link)
+  assert.equal(link.prevented, 1, "armed, a booking link's click is the handler's")
+  assert.equal(dialog.shown, 1)
+})
