@@ -13,7 +13,8 @@ require_relative "../../db/migrate/20261228120000_add_provider_message_id_to_stu
 # [unit] Studio::EmailDelivery#deliver_now! keeps the sent message's provider id
 # (task email-delivery-keeps-provider-id). Resend's mailer sets
 # mail.message_id = resp[:id], the id its webhooks name as data.email_id;
-# FakeResend below does exactly that, so no call leaves the process.
+# FakeResend below does exactly that, so no call leaves the process. Other
+# transports' ids are generated locally and are not stored.
 #
 # A host that has not run the install migration has no column. It must still
 # deliver and mark the row sent, or an engine release breaks every app's email
@@ -29,10 +30,15 @@ class ProviderIdTestMailer < ActionMailer::Base
   end
 end
 
-class FakeResend
+require "resend"
+
+# Resend's own delivery method, minus the HTTP call and the API-key check.
+class FakeResend < Resend::Mailer
   ID = "4ef9a417-02e9-4d39-ad75-9611e0fcc33c"
 
-  def initialize(_settings = {}); end
+  def initialize(_config = {})
+    @settings = { return_response: true }
+  end
 
   def deliver!(mail)
     mail.message_id = ID
@@ -71,6 +77,19 @@ class EmailDeliveryProviderMessageIdTest < ActiveSupport::TestCase
     assert row.sent?
     assert_not_nil row.sent_at
     assert_equal FakeResend::ID, row.provider_message_id
+  end
+
+  test "deliver_now! stores nil for a locally generated Message-ID (:test transport)" do
+    build_table(provider_column: true)
+    ProviderIdTestMailer.delivery_method = :test
+    row = queue_row
+
+    row.deliver_now!
+
+    row.reload
+    assert row.sent?
+    assert_not_nil ActionMailer::Base.deliveries.last&.message_id, "Mail still generated its own id"
+    assert_nil row.provider_message_id
   end
 
   test "deliver_now! stores nil when the mailer gives back no message" do

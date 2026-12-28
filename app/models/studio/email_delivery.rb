@@ -54,14 +54,23 @@ module Studio
 
     private
 
-    # Resend's mailer sets message_id to its own id (the webhook's
-    # data.email_id). Other delivery methods leave Mail's generated
-    # Message-ID, and a mailer that returns no message gives nil.
+    # Resend's mailer sets message_id to Resend's own id, the data.email_id its
+    # webhooks send. Only that id is the provider's: under SMTP or :test the
+    # Mail gem generates one locally, which no provider event names, so those
+    # rows keep NULL. A mailer that returns no message keeps NULL too.
+    #
+    # The column guard matters: a write to a missing column would raise AFTER
+    # the mail left, leave sent false, and resend_unsent! would send it again.
     def provider_message_id_from(message)
       return {} unless self.class.provider_message_id?
 
-      id = message.respond_to?(:message_id) ? message.message_id : nil
-      { provider_message_id: id.presence }
+      { provider_message_id: (message.message_id.presence if resend_message?(message)) }
+    end
+
+    def resend_message?(message)
+      defined?(Resend::Mailer) &&
+        message.respond_to?(:delivery_method) && message.delivery_method.is_a?(Resend::Mailer) &&
+        message.respond_to?(:message_id)
     end
   end
 end
