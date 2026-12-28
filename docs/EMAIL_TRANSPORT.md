@@ -118,6 +118,15 @@ Use the facade from app code:
 Studio::Email.deliver(UserMailer, :magic_link, email, token, to: email, user: user)
 ```
 
+Each sent row keeps the sent message's `message_id` in `provider_message_id`.
+Under Resend that is Resend's own id, the `data.email_id` its webhooks send, so
+a bounce or complaint event finds its row with
+`Studio::EmailDelivery.find_by(provider_message_id: event_email_id)`. Other
+delivery methods store Mail's generated `Message-ID`; unsent and capture-mode
+rows hold `NULL`. A host that has not installed
+`AddProviderMessageIdToStudioEmailDeliveries` has no column, and its rows are
+marked sent without it (`Studio::EmailDelivery.provider_message_id?` says which).
+
 `Studio::EmailDelivery.resend_unsent!` re-enqueues any unsent rows after a
 provider or worker outage. Apps with an older top-level `EmailDelivery` model can
 keep it during migration; `Studio::Email.deliver` will use that adapter first.
