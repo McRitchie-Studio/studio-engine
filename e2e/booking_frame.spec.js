@@ -281,6 +281,53 @@ test("a booking link opens the popup in place, centred, and Escape closes it", a
   expect(errors).toEqual([]);
 });
 
+// THE RACE bookingArmed WAITS OUT, MADE CERTAIN. Engine CI run 51122721498
+// (2026-12-22, at 925d7a51) clicked the booking link once `load` had fired and
+// before the lazy booking controller had connected. The click was a plain link:
+// Turbo visited the booking page, whose footer renders the same dialog, shut, so
+// "the dialog opens" read hidden for five seconds. Here the controller's module
+// is held until the click is done, so the click lands in that window every run:
+// the link must fall back to its href, and the dialog must stay shut. Once the
+// module is let through, the armed flag is the proof a click opens the popup.
+test("a booking link clicked before the booking controller connects is a plain link, and the armed flag is when it opens the popup", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const asked = await stubGoogle(page);
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const requested = [];
+  await page.route((url) => url.pathname.includes("booking_controller"), async (route) => {
+    requested.push(route.request().url());
+    await held;
+    await route.continue();
+  });
+
+  await page.goto("/lab/site_footer");
+  await page.waitForLoadState("load");
+  // NOT VACUOUS: the page asked for the controller, and `load` did not wait for it.
+  await expect.poll(() => requested.length).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.__studioBookingPopupArmed === true)).toBe(false);
+
+  await page.locator("footer[data-site-footer] a[data-booking-popup]").click();
+  await expect(page.locator("[data-lab-page='schedule']")).toBeVisible();
+  await expect(page).toHaveURL(/\/lab\/site_footer\/schedule$/);
+  await expect(dialog(page)).toBeHidden();
+  expect(asked).toEqual([]);
+
+  // Let the controller through and go back to a page with no inline frame (the
+  // booking page has one, and there a link goes to it instead). Armed, the same
+  // link opens the popup in place.
+  release();
+  await bookingArmed(page);
+  await page.evaluate(() => window.Turbo.visit("/lab/site_footer"));
+  await expect(page.locator("[data-lab-page='index']")).toBeVisible();
+  await page.locator("footer[data-site-footer] a[data-booking-popup]").click();
+  await expect(dialog(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/lab\/site_footer$/);
+  // Not a count of Google requests: the booking page's own inline frame may or
+  // may not have asked before the visit away, so only the popup's answer is read.
+  await expect(page.frameLocator("iframe[data-booking-popup-frame]").locator("#stub")).toHaveText("booking stub");
+});
+
 test("with focus inside the frame Escape cannot close the popup, and Close and the backdrop still do", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await stubGoogle(page);
