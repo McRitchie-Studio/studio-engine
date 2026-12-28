@@ -33,15 +33,35 @@ module Studio
 
       pos = ActiveJob::Arguments.deserialize(args)
       kw = ActiveJob::Arguments.deserialize([kwargs]).first.symbolize_keys
-      mailer.constantize.public_send(action, *pos, **kw).deliver_now
-      update!(sent: true, sent_at: Time.current, error: nil)
+      message = mailer.constantize.public_send(action, *pos, **kw).deliver_now
+      update!({ sent: true, sent_at: Time.current, error: nil }.merge(provider_message_id_from(message)))
     rescue StandardError => e
       update(error: e.message.to_s.first(500))
       raise
     end
 
+    # True once the host has run AddProviderMessageIdToStudioEmailDeliveries.
+    # A host that has not still delivers; its rows just keep no provider id.
+    def self.provider_message_id?
+      column_names.include?("provider_message_id")
+    rescue ActiveRecord::ActiveRecordError
+      false
+    end
+
     def self.resend_unsent!
       unsent.find_each { |delivery| Studio::EmailDeliveryJob.perform_later(delivery.id) }
+    end
+
+    private
+
+    # Resend's mailer sets message_id to its own id (the webhook's
+    # data.email_id). Other delivery methods leave Mail's generated
+    # Message-ID, and a mailer that returns no message gives nil.
+    def provider_message_id_from(message)
+      return {} unless self.class.provider_message_id?
+
+      id = message.respond_to?(:message_id) ? message.message_id : nil
+      { provider_message_id: id.presence }
     end
   end
 end
