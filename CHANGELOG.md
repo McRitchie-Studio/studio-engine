@@ -4,6 +4,12 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This pro
 
 ## Unreleased
 
+## 0.150.0 — 2026-12-28
+
+### Added
+
+- **`Studio::EmailDelivery` keeps the provider's message id.** `deliver_now!` stores the sent message's Resend `message_id` in a new `provider_message_id` column. Resend's mailer sets it to Resend's own id, the `data.email_id` its webhooks send, so a host can match a bounce or complaint event to its delivery row. Other transports generate the id locally, so their rows keep `NULL`. Install the new migration `AddProviderMessageIdToStudioEmailDeliveries` (`bin/rails studio_engine:install:migrations && bin/rails db:migrate`): it adds the nullable, indexed column and skips a host without `studio_email_deliveries`. Until a host migrates, `deliver_now!` sees no column and marks rows sent as before.
+
 ## 0.149.0 — 2026-12-26
 
 ### Added
