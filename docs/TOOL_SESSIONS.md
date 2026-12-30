@@ -97,24 +97,36 @@ HTTP 200:
   200, a body that is not JSON, and any answer the contract does not name are
   all inactive with `hub_unreachable`. `verify` never raises.
 - **It is bounded.** Two seconds to connect, three to read, no retry.
-- **It remembers a yes, briefly.** A positive answer stays in process memory for
-  at most 60 seconds and never past the session's `expires_at`, keyed by a
-  digest of the token and the scope. A negative answer is never remembered, so a
-  freshly minted token works at once.
+- **It remembers nothing by default.** Every call asks the hub. So the hub logs
+  every call, and a revoked session is refused on the very next call.
 - **The token is never logged.** The log line names the session and the code:
   `[studio-tool-session] session=<slug> code=active`.
 
-The memory has two costs. A revoked session can keep working in one process for
-up to 60 seconds. And the hub's log counts one use per token and scope per
-process for each remembered window, not one per request.
+### Opting in to a memory
+
+An app with a hot endpoint may set `config.tool_session_memory_seconds` to a
+positive number. A positive answer then stays in that process's memory for that
+many seconds, never past the session's `expires_at`, keyed by a digest of the
+token and the scope. A negative answer is never remembered, so a freshly minted
+token still works at once.
+
+An app that opts in gives up two things:
+
+- **Calls are not logged one by one.** The hub's log counts one use per token
+  and scope per process for each remembered window, not one per request.
+- **A revoke lags.** A revoked session can keep working in a process for up to
+  that many seconds.
+
+Leave it at 0 unless the hub round trip is a measured problem.
 
 ## Settings
 
-Both are optional.
+All are optional.
 
 | Setting | Default | What it is |
 |---------|---------|------------|
 | `config.tool_session_hub_url` | `https://mcritchie.studio` | The hub that minted the session. It must be `https`; plain `http` is accepted only for a hub on this machine. |
+| `config.tool_session_memory_seconds` | `0` | Seconds a positive answer is remembered in process. `0` asks the hub on every call. See *Opting in to a memory*. |
 | `config.tool_session_app_slug` | `STUDIO_APP_SLUG`, else `Studio.app_name` parameterized | The app's registry slug at the hub, sent as `app`. Set it only when the name does not give it. |
 
 ## In an app's tests

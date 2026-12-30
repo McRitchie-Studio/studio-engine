@@ -8,9 +8,9 @@ require_relative "../../support/agent_chat_stub_hub"
 
 # [unit] Studio::ToolSession.verify, the one shared verifier for tooling
 # sessions, against a stub hub on a real local socket: what it sends, each
-# answer the contract names, the sixty-second memory of a positive answer, no
-# memory of a negative one, failing closed on every other answer, and the token
-# staying out of the log.
+# answer the contract names, no memory by default (the hub is asked on every
+# call), the opt-in memory of a positive answer and never of a negative one,
+# failing closed on every other answer, and the token staying out of the log.
 class StudioToolSessionTest < Minitest::Test
   Sessions = Studio::ToolSession
   TOKEN = "tsn_live_4f9c2a7be1d04c55a9a1"
@@ -20,7 +20,8 @@ class StudioToolSessionTest < Minitest::Test
 
   def setup
     @hub = AgentChatStubHub.start
-    @saved = { url: Studio.tool_session_hub_url, slug: Studio.tool_session_app_slug, env: ENV.fetch("STUDIO_APP_SLUG", nil) }
+    @saved = { url: Studio.tool_session_hub_url, slug: Studio.tool_session_app_slug,
+               memory: Studio.tool_session_memory_seconds, env: ENV.fetch("STUDIO_APP_SLUG", nil) }
     Studio.tool_session_hub_url = @hub.url
     Studio.tool_session_app_slug = "commercial-welding"
     ENV.delete("STUDIO_APP_SLUG")
@@ -33,6 +34,7 @@ class StudioToolSessionTest < Minitest::Test
     @hub.stop
     Studio.tool_session_hub_url = @saved[:url]
     Studio.tool_session_app_slug = @saved[:slug]
+    Studio.tool_session_memory_seconds = @saved[:memory]
     @saved[:env] ? ENV["STUDIO_APP_SLUG"] = @saved[:env] : ENV.delete("STUDIO_APP_SLUG")
     Sessions.logger = nil
     Sessions.reset!
@@ -122,7 +124,38 @@ class StudioToolSessionTest < Minitest::Test
 
   # ── The memory ───────────────────────────────────────────────
 
-  def test_a_positive_answer_is_remembered_for_sixty_seconds
+  def test_by_default_nothing_is_remembered_and_the_hub_is_asked_on_every_call
+    assert_equal 0, Studio.tool_session_memory_seconds
+    @hub.respond { [200, active_answer] }
+
+    3.times { |n| assert verify(now: NOW + n).active? }
+
+    assert_equal 3, @hub.requests.size, "the hub logs every call"
+    assert_empty Sessions.send(:memory)
+  end
+
+  def test_by_default_a_revoked_session_is_refused_on_the_very_next_call
+    @hub.respond { [200, active_answer] }
+    assert verify(now: NOW).active?
+
+    @hub.respond { [200, { "active" => false, "code" => "revoked", "message" => "Revoked." }] }
+    assert_equal "revoked", verify(now: NOW).code
+  end
+
+  def test_a_memory_setting_that_is_not_a_positive_number_is_no_memory
+    [nil, 0, -5, "60", Float::NAN, Float::INFINITY, true].each do |setting|
+      Studio.tool_session_memory_seconds = setting
+      before = @hub.requests.size
+      @hub.respond { [200, active_answer] }
+
+      2.times { verify(now: NOW) }
+
+      assert_equal before + 2, @hub.requests.size, setting.inspect
+    end
+  end
+
+  def test_an_app_that_opts_in_remembers_a_positive_answer_for_that_long
+    Studio.tool_session_memory_seconds = 60
     @hub.respond { [200, active_answer] }
 
     first = verify(now: NOW)
@@ -137,6 +170,7 @@ class StudioToolSessionTest < Minitest::Test
   end
 
   def test_the_memory_never_outlives_the_sessions_own_expiry
+    Studio.tool_session_memory_seconds = 60
     @hub.respond { [200, active_answer("expires_at" => (NOW + 10).iso8601)] }
 
     verify(now: NOW)
@@ -151,6 +185,7 @@ class StudioToolSessionTest < Minitest::Test
   end
 
   def test_an_active_answer_with_no_readable_expiry_is_not_remembered
+    Studio.tool_session_memory_seconds = 60
     [nil, "soon", 1_800_000_000, (NOW - 1).iso8601].each do |expiry|
       Sessions.reset!
       before = @hub.requests.size
@@ -164,6 +199,7 @@ class StudioToolSessionTest < Minitest::Test
   end
 
   def test_the_memory_is_per_scope
+    Studio.tool_session_memory_seconds = 60
     @hub.respond { |request| [200, active_answer("scope" => request.json["scope"])] }
 
     verify(now: NOW)
@@ -173,6 +209,7 @@ class StudioToolSessionTest < Minitest::Test
   end
 
   def test_the_memory_is_keyed_by_a_digest_and_never_holds_the_token
+    Studio.tool_session_memory_seconds = 60
     @hub.respond { [200, active_answer] }
     verify(now: NOW)
 
@@ -183,6 +220,7 @@ class StudioToolSessionTest < Minitest::Test
   end
 
   def test_the_memory_is_bounded
+    Studio.tool_session_memory_seconds = 60
     @hub.respond { [200, active_answer] }
     with_const(:MEMORY_MAX_KEYS, 3) do
       5.times { |n| Sessions.verify("#{TOKEN}-#{n}", scope: SCOPE, now: NOW) }
@@ -192,6 +230,7 @@ class StudioToolSessionTest < Minitest::Test
   end
 
   def test_a_negative_answer_is_never_remembered
+    Studio.tool_session_memory_seconds = 60
     @hub.respond { [200, { "active" => false, "code" => "unknown", "message" => "Not minted here." }] }
     assert_equal "unknown", verify(now: NOW).code
 
@@ -201,6 +240,7 @@ class StudioToolSessionTest < Minitest::Test
   end
 
   def test_an_unreachable_hub_is_never_remembered
+    Studio.tool_session_memory_seconds = 60
     @hub.respond { [500, "down"] }
     assert_equal "hub_unreachable", verify(now: NOW).code
 

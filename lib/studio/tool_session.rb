@@ -38,12 +38,15 @@ require "active_support/core_ext/string/inflections"
 # name) is inactive with the code `hub_unreachable`. No error is ever active,
 # and #verify never raises.
 #
-# MEMORY. A positive answer is remembered in this process for MEMORY_SECONDS,
-# never past the session's own `expires_at`, keyed by a digest of the token and
-# the scope, never by the token. A negative answer is never remembered, so a
-# freshly minted token works at once. The cost: a revoked session can keep
-# working here for up to MEMORY_SECONDS, and the hub's log counts one use per
-# token and scope per process for each remembered window.
+# NO MEMORY BY DEFAULT. Every call asks the hub, so the hub logs every call and
+# a revoked session is refused at once. An app that sets
+# Studio.tool_session_memory_seconds to a positive number remembers a positive
+# answer in this process for that long, never past the session's own
+# `expires_at`, keyed by a digest of the token and the scope, never by the
+# token. A negative answer is never remembered, so a freshly minted token works
+# at once. What such an app gives up: a revoked session can keep working there
+# for up to that many seconds, and the hub's log counts one use per token and
+# scope per process for each remembered window, not one per call.
 #
 # THE TOKEN IS NEVER LOGGED and never held by a Result. The log line names the
 # session's slug and the code.
@@ -58,6 +61,9 @@ module Studio
   # parameterized ("Commercial Welding" -> "commercial-welding"): the same
   # order Studio::ErrorAlerts.app_slug reads.
   mattr_accessor :tool_session_app_slug, default: nil
+  # Seconds a positive answer is remembered in process. 0 (the default) asks the
+  # hub on every call. Anything that is not a positive number is 0.
+  mattr_accessor :tool_session_memory_seconds, default: 0
 
   module ToolSession
     PATH = "/api/v1/tool_sessions/verify"
@@ -66,8 +72,6 @@ module Studio
     # caller's request waits on this, so they are short.
     OPEN_TIMEOUT = 2
     READ_TIMEOUT = 3
-    # How long a positive answer is remembered, at most.
-    MEMORY_SECONDS = 60
     # Remembered answers held at once; past it the oldest goes first.
     MEMORY_MAX_KEYS = 1_000
     # A hub answer larger than this is not a verify answer.
@@ -130,12 +134,15 @@ module Studio
         return refusal(MISSING) if token.empty?
         return refusal("unknown") if token.bytesize > MAX_TOKEN_BYTES
 
+        seconds = memory_seconds
+        return ask_hub(token: token, scope: scope, endpoint: endpoint) unless seconds.positive?
+
         key = memory_key(token, scope)
         remembered = recall(key, now)
         return remembered if remembered
 
         result = ask_hub(token: token, scope: scope, endpoint: endpoint)
-        remember(key, result, now) if result.active?
+        remember(key, result, now, seconds) if result.active?
         result
       rescue StandardError => e
         unreachable(e.class.name)
@@ -145,6 +152,12 @@ module Studio
       def reset!
         memory_lock.synchronize { memory.clear }
         nil
+      end
+
+      # Studio.tool_session_memory_seconds as a number; 0 unless it is positive.
+      def memory_seconds
+        value = Studio.tool_session_memory_seconds
+        value.is_a?(Numeric) && value.respond_to?(:finite?) && value.finite? && value.positive? ? value : 0
       end
 
       def app_slug
@@ -279,11 +292,11 @@ module Studio
       end
 
       # Remembered only when the hub said when the session ends, and only until
-      # the sooner of that and MEMORY_SECONDS from now.
-      def remember(key, result, now)
+      # the sooner of that and `seconds` from now.
+      def remember(key, result, now, seconds)
         return unless result.expires_at
 
-        keep_until = [now.to_f + MEMORY_SECONDS, result.expires_at.to_f].min
+        keep_until = [now.to_f + seconds, result.expires_at.to_f].min
         return unless keep_until > now.to_f
 
         memory_lock.synchronize do
