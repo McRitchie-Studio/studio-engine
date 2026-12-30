@@ -13,6 +13,7 @@ require "action_dispatch/testing/integration"
 require_relative "../support/agent_chat_stub_hub"
 
 ActionDispatch::IntegrationTest.app = Rails.application
+Mime::Type.register "text/vnd.turbo-stream.html", :turbo_stream unless Mime[:turbo_stream]
 
 # The guarded endpoint as an app writes it, once on each base class: the concern
 # must work in an API controller and in a full one.
@@ -39,7 +40,39 @@ class ToolSessionLabBaseController < ActionController::Base
   end
 end
 
+# A host's own controller, as docs/TOOL_SESSIONS.md tells a full-stack app to
+# write it: Studio::ErrorHandling demands a sign-in and Rails checks the
+# authenticity token, so the guarded action skips both. The token is the
+# credential; a session cookie plays no part.
+class ToolSessionLabHostController < ActionController::Base
+  include Studio::ErrorHandling
+  include Studio::RequiresToolSession
+  self.allow_forgery_protection = true
+  protect_from_forgery with: :exception
+
+  skip_before_action :require_authentication, only: [:create]
+  skip_forgery_protection only: [:create]
+  requires_tool_session scope: "cw:prospect_intake", only: [:create]
+
+  def create
+    render json: { soul: current_tool_session.soul, session: current_tool_session.session, label: current_tool_session.label }
+  end
+
+  # Guarded, but WITHOUT the two skips: what a host that forgets them answers.
+  def unskipped
+    head :ok
+  end
+  requires_tool_session scope: "cw:prospect_intake", only: [:unskipped]
+
+  private
+
+  # Nobody is signed in: a tool presents a token, never a session cookie.
+  def current_user = nil
+end
+
 Rails.application.routes.append do
+  post "tool_session_lab/host", to: "tool_session_lab_host#create"
+  post "tool_session_lab/host/unskipped", to: "tool_session_lab_host#unskipped"
   post "tool_session_lab/api", to: "tool_session_lab_api#create"
   get "tool_session_lab/api/open", to: "tool_session_lab_api#open"
   post "tool_session_lab/base", to: "tool_session_lab_base#create"
@@ -54,7 +87,8 @@ Rails.application.reload_routes!
 class RequiresToolSessionTest < ActionDispatch::IntegrationTest
   TOKEN = "tsn_live_4f9c2a7be1d04c55a9a1"
   SCOPE = "cw:prospect_intake"
-  PATHS = { "ActionController::API" => "/tool_session_lab/api", "ActionController::Base" => "/tool_session_lab/base" }.freeze
+  PATHS = { "ActionController::API" => "/tool_session_lab/api", "ActionController::Base" => "/tool_session_lab/base",
+            "a host with Studio::ErrorHandling" => "/tool_session_lab/host" }.freeze
   MINT = "mint a new session and retry once"
   NOT_REGISTERED = "this tool is not registered for cw:prospect_intake; do not retry"
   LATER = "retry later; the hub did not answer"
@@ -154,6 +188,18 @@ class RequiresToolSessionTest < ActionDispatch::IntegrationTest
     @hub.respond { [200, active_answer] }
     post "/tool_session_lab/api", headers: bearer("tsn_live_fresh")
     assert_response :ok
+  end
+
+  test "a host action without the two skips answers as the host, before the guard" do
+    @hub.respond { [200, active_answer] }
+
+    post "/tool_session_lab/host/unskipped", headers: bearer(TOKEN).merge("Accept" => "application/json")
+
+    assert_response :unauthorized
+    assert_equal({ "error" => "unauthenticated" }, response.parsed_body)
+    assert_nil response.headers["WWW-Authenticate"]
+    assert_nil response.parsed_body.to_h["fix"], "the caller got the host's refusal, not the just-in-time answer"
+    assert_empty @hub.requests
   end
 
   test "an action outside only: is not guarded and has no session" do

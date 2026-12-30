@@ -80,6 +80,8 @@ class StudioToolSessionTest < Minitest::Test
     assert_equal NOW + 3600, result.expires_at
     assert_equal "hank · email-to-prospect · cw:prospect_intake · 1h", result.label
     refute_includes result.to_h.values.map(&:to_s), TOKEN
+    refute_includes result.inspect, TOKEN, "an ErrorLog row stores inspect"
+    assert result.frozen?
   end
 
   def test_each_refusal_the_hub_names_is_an_inactive_result_with_that_code
