@@ -288,6 +288,9 @@ class StudioToolSessionTest < Minitest::Test
       { "active" => true },
       { "active" => true, "session" => "" },
       { "active" => true, "session" => "s", "scope" => "cw:other" },
+      { "active" => true, "session" => "s" },
+      { "active" => true, "session" => "s", "scope" => ["cw:other"] },
+      { "active" => true, "session" => "s", "scope" => " #{SCOPE} " },
       { "active" => false },
       { "active" => false, "code" => "rate_limited" },
       { "active" => false, "code" => "hub_unreachable" }

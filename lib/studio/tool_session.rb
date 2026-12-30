@@ -237,10 +237,10 @@ module Studio
       def active(payload, scope:)
         session = text(payload["session"])
         return unreachable("active answer names no session") unless session
-        # The hub answers the scope it checked. One that is not the scope asked
-        # for is not an answer to this question.
-        answered = text(payload["scope"])
-        return unreachable("active answer is for another scope") if answered && answered != scope
+        # The hub answers the scope it checked. An answer that names another
+        # scope, or none, or one that is not a string, is not an answer to this
+        # question.
+        return unreachable("active answer is for another scope") unless payload["scope"] == scope
 
         log(:info, session: session, code: "active", scope: scope)
         Result.new(active: true, session: session, soul: text(payload["soul"]), tool: text(payload["tool"]),
