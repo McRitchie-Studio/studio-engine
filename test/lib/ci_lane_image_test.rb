@@ -67,4 +67,74 @@ class CiLaneImageTest < Minitest::Test
     assert self.class.apt_fetch?("npx playwright install --with-deps chromium")
     refute self.class.apt_fetch?("npx playwright install chromium")
   end
+
+  # Every image a workflow pulls (the job container and each service) comes from the
+  # hub mirror with the run token. A bare name (`postgres:14`, `redis`) is an anonymous
+  # Docker Hub pull behind a per-IP quota. Task: lock-repos-and-mail (audit A23).
+  MIRROR = "ghcr.io/mcritchie-studio/"
+
+  def self.anonymous_pulls(doc)
+    (doc["jobs"] || {}).flat_map do |name, job|
+      blocks = (job["services"] || {}).map { |label, service| ["#{name}.#{label}", service] }
+      blocks << ["#{name}.container", job["container"]] if job["container"]
+      blocks.filter_map do |where, block|
+        image = block.is_a?(Hash) ? block["image"].to_s : block.to_s
+        token = block.is_a?(Hash) && block.dig("credentials", "password") == "${{ github.token }}"
+        "#{where} pulls #{image.inspect}" unless image.start_with?(MIRROR) && image.match?(/:\d[\d.]*\z/) && token
+      end
+    end
+  end
+
+  def test_every_image_comes_from_the_mirror_with_the_run_token
+    seen = 0
+    WORKFLOWS.each do |path|
+      doc = YAML.safe_load_file(path, aliases: true)
+      seen += (doc["jobs"] || {}).values.sum { |job| (job["services"] || {}).size }
+      assert_empty self.class.anonymous_pulls(doc), "#{File.basename(path)}: pull from #{MIRROR} with credentials"
+    end
+    assert_operator seen, :>=, 3, "found #{seen} service containers: the walk is broken"
+  end
+
+  def test_the_image_guard_sees_a_bare_name_and_a_missing_login
+    login = { "username" => "x", "password" => "${{ github.token }}" }
+    job = ->(service) { { "jobs" => { "t" => { "services" => { "postgres" => service } } } } }
+    assert_empty self.class.anonymous_pulls(job.call("image" => "#{MIRROR}postgres:17", "credentials" => login))
+    assert_equal 1, self.class.anonymous_pulls(job.call("image" => "postgres:14", "credentials" => login)).size
+    assert_equal 1, self.class.anonymous_pulls(job.call("image" => "#{MIRROR}postgres:17")).size
+    assert_equal 1, self.class.anonymous_pulls(job.call("image" => "#{MIRROR}redis", "credentials" => login)).size
+    assert_equal 1, self.class.anonymous_pulls("jobs" => { "t" => { "container" => "ubuntu:24.04" } }).size
+  end
+
+  # Every third-party action is pinned by commit SHA with its release in a comment; a
+  # tag or a branch moves under us. The hub holds the same rule and its reason
+  # (mcritchie-studio test/lib/workflow_action_pin_test.rb).
+  USES_LINE = /^\s*(?:-\s*)?uses:\s*(?<ref>[^\s#]+)\s*(?<comment>#.*)?$/
+
+  def self.unpinned(text)
+    text.each_line.with_index(1).filter_map do |line, number|
+      next unless (m = line.match(USES_LINE))
+      next if m[:ref].start_with?("./")
+
+      pinned = m[:ref].match?(%r{\A[\w.-]+/[\w.-]+(?:/[^@\s]+)?@\h{40}\z}) && m[:comment].to_s.match?(/\A#\s*v\d/)
+      "line #{number}: #{m[:ref]}" unless pinned
+    end
+  end
+
+  def test_every_action_is_pinned_by_sha
+    total = 0
+    WORKFLOWS.each do |path|
+      text = File.read(path)
+      total += text.scan(USES_LINE).size
+      assert_empty self.class.unpinned(text), "#{File.basename(path)}: pin by commit SHA with a `# vX.Y.Z` comment"
+    end
+    assert_operator total, :>, 10, "found #{total} uses lines: the read is broken"
+  end
+
+  def test_the_pin_guard_sees_a_tag_and_a_bare_sha
+    sha = "a" * 40
+    assert_empty self.class.unpinned("      - uses: actions/checkout@#{sha} # v4.4.0\n    uses: ./.github/x.yml\n")
+    assert_equal 1, self.class.unpinned("      - uses: actions/checkout@v4\n").size
+    assert_equal 1, self.class.unpinned("        uses: ruby/setup-ruby@v1 # v1.353.0\n").size
+    assert_equal 1, self.class.unpinned("      - uses: actions/checkout@#{sha}\n").size
+  end
 end

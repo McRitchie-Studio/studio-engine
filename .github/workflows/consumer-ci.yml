@@ -89,7 +89,7 @@ jobs:
     steps:
       - name: Mint consumer checkout token
         id: app-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
         with:
           app-id: ${{ secrets.MCRITCHIE_AGENT_APP_ID }}
           private-key: ${{ secrets.MCRITCHIE_AGENT_PRIVATE_KEY }}
@@ -290,14 +290,22 @@ jobs:
 
     services:
       postgres:
-        image: postgres:14
+        # The hub mirror (mcritchie-studio mirror-ci-images.yml), pulled with the run token:
+        # an anonymous Docker Hub pull sits behind a per-IP quota that reddens the lane.
+        image: ghcr.io/mcritchie-studio/postgres:17
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
         ports: ['5432:5432']
         options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=3
       redis:
-        image: redis
+        image: ghcr.io/mcritchie-studio/redis:8
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
         ports: ['6379:6379']
         options: --health-cmd "redis-cli ping" --health-interval 10s --health-timeout 5s --health-retries 5
 
@@ -310,7 +318,7 @@ jobs:
       # and the executed-set re-point is a local `git checkout`. So the token leaves the
       # disk with the checkout step.
       - name: Checkout engine
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
           path: studio
@@ -321,7 +329,7 @@ jobs:
       # see the private consumers anyway).
       - name: Mint consumer checkout token
         id: app-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
         with:
           app-id: ${{ secrets.MCRITCHIE_AGENT_APP_ID }}
           private-key: ${{ secrets.MCRITCHIE_AGENT_PRIVATE_KEY }}
@@ -342,7 +350,7 @@ jobs:
       # the comparison against it MEANINGFUL. Drop either and the ratchet is wrong in
       # a different direction — unresolvable, or resolved against a stranger.
       - name: Checkout ${{ matrix.consumer }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
           repository: McRitchie-Studio/${{ matrix.repo }}
@@ -352,7 +360,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: 3.3.11
           working-directory: ${{ matrix.consumer }}
@@ -496,7 +504,7 @@ jobs:
       # expects exactly the hub's shards and not one per matrix entry.
       - name: Upload this shard's executed-set receipt
         if: always() && matrix.shard
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: rails-report-shard-${{ matrix.shard }}
           path: rails-report-shard-${{ matrix.shard }}.json
@@ -528,7 +536,7 @@ jobs:
     steps:
       - name: Mint consumer checkout token
         id: app-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
         with:
           app-id: ${{ secrets.MCRITCHIE_AGENT_APP_ID }}
           private-key: ${{ secrets.MCRITCHIE_AGENT_PRIVATE_KEY }}
@@ -546,7 +554,7 @@ jobs:
       # the SHARDS ran, and that commit is normally an ANCESTOR of the branch tip. A
       # depth-1 fetch does not contain it, and the re-point would silently no-op.
       - name: Checkout mcritchie_studio
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
           repository: McRitchie-Studio/mcritchie-studio
@@ -555,13 +563,13 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: 3.3.11
           bundler-cache: false
 
       - name: Download every shard's receipt
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: rails-report-shard-*
           path: rails-reports
@@ -696,7 +704,12 @@ jobs:
 
     services:
       postgres:
-        image: postgres:14
+        # The hub mirror (mcritchie-studio mirror-ci-images.yml), pulled with the run token:
+        # an anonymous Docker Hub pull sits behind a per-IP quota that reddens the lane.
+        image: ghcr.io/mcritchie-studio/postgres:17
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -705,14 +718,14 @@ jobs:
 
     steps:
       - name: Checkout engine
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
           path: studio
 
       - name: Mint consumer checkout token
         id: app-token
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
         with:
           app-id: ${{ secrets.MCRITCHIE_AGENT_APP_ID }}
           private-key: ${{ secrets.MCRITCHIE_AGENT_PRIVATE_KEY }}
@@ -725,7 +738,7 @@ jobs:
       # The same hub commit the Rails shards run (consumer-refs). Default depth: nothing
       # in this job reads the hub's history.
       - name: Checkout mcritchie_studio
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
           repository: McRitchie-Studio/mcritchie-studio
@@ -740,7 +753,7 @@ jobs:
 
       - name: Set up Ruby
         id: ruby
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: 3.3.11
           working-directory: mcritchie_studio
@@ -755,7 +768,7 @@ jobs:
 
       - name: Set up Node
         id: node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -784,7 +797,7 @@ jobs:
 
       - name: Cache the Playwright browser
         id: browser-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('mcritchie_studio/package-lock.json') }}
@@ -859,7 +872,7 @@ jobs:
         run: ruby studio/bin/hub-e2e-subset triage studio/.github/hub-e2e-subset.txt hub-e2e-report.json mcritchie_studio
 
       - name: Keep the Playwright report from a failed run
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: hub-browser-playwright-report
