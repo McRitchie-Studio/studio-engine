@@ -131,7 +131,8 @@ HTTP 200:
 
 ```json
 {"active": true, "session": "<slug>", "soul": "hank", "tool": "email-to-prospect",
- "scope": "cw:prospect_intake", "caller": "...", "expires_at": "<ISO 8601>",
+ "scope": "cw:prospect_intake", "app": "commercial-welding", "caller": "...",
+ "expires_at": "<ISO 8601>",
  "label": "hank · email-to-prospect · cw:prospect_intake · 1h"}
 ```
 

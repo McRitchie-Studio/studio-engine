@@ -29,7 +29,7 @@ require "active_support/core_ext/string/inflections"
 # {token, scope, app, endpoint} and no other authentication: the token is the
 # credential. The hub answers HTTP 200 with
 #
-#   {"active": true, "session", "soul", "tool", "scope", "caller", "expires_at", "label"}
+#   {"active": true, "session", "soul", "tool", "scope", "app", "caller", "expires_at", "label"}
 #   {"active": false, "code": expired|revoked|unknown|wrong_scope|wrong_app, "message"}
 #
 # and records each call as one use of the session.
