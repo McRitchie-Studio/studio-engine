@@ -181,6 +181,8 @@ module Studio
       booking = symbolize(facts[:booking] || {})
       columns = with_chat(Array(facts[:columns]).filter_map { |row| column(row, booking_path) }, chat)
       legal = Array(facts[:legal]).filter_map { |row| link(row, booking_path) }
+      kit = marketing_kit_link(facts, marketing_kit, columns, legal)
+      columns, kit = with_marketing_kit(columns, kit)
 
       {
         name: site_name,
@@ -195,7 +197,7 @@ module Studio
         social: Array(facts[:social]).filter_map { |row| social(row) },
         columns: columns,
         legal: legal,
-        marketing_kit: marketing_kit_link(facts, marketing_kit, columns, legal),
+        marketing_kit: kit,
         booking_label: text(booking[:label]) || DEFAULT_BOOKING_LABEL,
         booking_title: text(booking[:title])
       }
@@ -381,6 +383,7 @@ module Studio
 
     # The column the standard Chat entry joins, made if the app has none.
     CONTACT_HEADING = "Contact"
+    COMPANY_HEADING = "Company"
 
     # The Chat entry for this viewer as a [label, path] row, or nil: no path
     # means the app has no chat, and `allowed` (a callable taking the viewer, nil
@@ -442,8 +445,18 @@ module Studio
       end
     end
 
-    # THE MARKETING KIT LINK, in the brand block: every app with the page gets it
-    # without declaring it. An app that links the page itself keeps its own row
+    # [columns, the link left for the brand block]: the kit's link goes last in the
+    # Company column (any case), where a visitor looks for it. A footer with no
+    # Company column keeps it in the brand block; none is made for one link.
+    def with_marketing_kit(columns, kit)
+      at = kit && columns.index { |column| column[:heading].to_s.casecmp?(COMPANY_HEADING) }
+      return [columns, kit] if at.nil?
+
+      [columns.each_with_index.map { |column, index| index == at ? column.merge(links: column[:links] + [kit]) : column }, nil]
+    end
+
+    # THE MARKETING KIT LINK: every app with the page gets it without declaring it
+    # (`with_marketing_kit` places it). An app that links the page itself keeps its own row
     # and gets no second one, and `marketing_kit: false` in the facts shows none.
     def marketing_kit_link(facts, path, columns, legal)
       return nil if path.nil? || (facts.key?(:marketing_kit) && !facts[:marketing_kit])

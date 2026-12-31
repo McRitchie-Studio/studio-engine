@@ -279,7 +279,7 @@ class SiteFooterTest < ActionDispatch::IntegrationTest
       assert_select "[data-footer-map] a.ftr-map-fallback[href*='google.com/maps']", 1
 
       assert_select "nav[aria-label='Company']" do
-        assert_select "a", 2
+        assert_select "a", 3, "Home, Blog and the Marketing Kit the engine adds"
         assert_select "a[href='/']:not([target])", "Home"
         assert_select "span[aria-disabled='true']", { text: "Career", count: 1 }
         assert_select "a[href='https://blog.example.test'][target='_blank'][rel='noopener']", "Blog"
@@ -399,7 +399,7 @@ class SiteFooterTest < ActionDispatch::IntegrationTest
     assert_no_match(/javascript:/i, response.body)
     assert_no_match(/data:text/, response.body)
     assert_select "#{footer} nav[aria-label='Company']" do
-      assert_select "a", 1
+      assert_select "a", 2, "Call, and the Marketing Kit the engine adds"
       assert_select "a[href='tel:+15555550100']", "Call"
       assert_select "span.ftr-link-plain", "Click me"
       assert_select "span.ftr-link-plain", "Data"

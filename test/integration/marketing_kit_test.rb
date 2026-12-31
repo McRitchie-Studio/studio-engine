@@ -244,8 +244,21 @@ class MarketingKitIntegrationTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "an app's own facts get the link too, and its columns and legal line stay what it wrote" do
-    Studio.site_footer = { name: "Example Co", columns: [["Company", [["Home", "/"]]]], legal: [["Privacy Policy", "/privacy"]] }
+  test "the link goes last in the app's Company column, any case, and not in the brand block too" do
+    %w[Company COMPANY].each do |heading|
+      Studio.site_footer = { name: "Example Co", columns: [["Play", [["Rules", "/rules"]]], [heading, [["Home", "/"]]], ["Legal", [["Privacy Policy", "/privacy"]]]] }
+
+      get "/kit_host/open"
+
+      assert_equal [["Rules"], ["Home", "Marketing Kit"], ["Privacy Policy"]],
+                   css_select("footer[data-site-footer] nav.ftr-col").map { |nav| nav.css("a").map { |a| a.text.strip } }
+      assert_select "footer[data-site-footer] a[href='/marketing-kit']", 1
+      assert_select "footer[data-site-footer] .ftr-kit", 0
+    end
+  end
+
+  test "a footer with no Company column keeps the link in the brand block, and its columns and legal line as written" do
+    Studio.site_footer = { name: "Example Co", columns: [["Explore", [["Home", "/"]]]], legal: [["Privacy Policy", "/privacy"]] }
 
     get "/kit_host/open"
 
@@ -271,7 +284,7 @@ class MarketingKitIntegrationTest < ActionDispatch::IntegrationTest
   end
 
   test "marketing_kit: false in the facts shows no link" do
-    Studio.site_footer = { name: "Example Co", marketing_kit: false }
+    Studio.site_footer = { name: "Example Co", marketing_kit: false, columns: [["Company", [["Home", "/"]]]] }
 
     get "/kit_host/open"
 

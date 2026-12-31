@@ -629,4 +629,20 @@ class BookingUrlTest < Minitest::Test
       assert_raises(ArgumentError, bad) { Studio::Booking.validate!(bad) }
     end
   end
+
+  # ---- the marketing kit link's place ----------------------------------------
+
+  def test_the_kit_link_goes_last_in_company_else_the_brand_block_and_never_twice
+    place = lambda do |facts|
+      found = Studio::SiteFooter.resolve({ name: "Example Co" }.merge(facts), nil, marketing_kit: "/marketing-kit")
+      [found[:columns].map { |column| column[:links].map { |row| row[:label] } }, found[:marketing_kit]&.fetch(:label)]
+    end
+
+    assert_equal [[["Home", "Marketing Kit"], ["Terms"]], nil],
+                 place.({ columns: [["company", [["Home", "/"]]], ["Legal", [["Terms", "/terms"]]]] })
+    assert_equal [[["Home"]], "Marketing Kit"], place.({ columns: [["Explore", [["Home", "/"]]]] })
+    assert_equal [[], "Marketing Kit"], place.({})
+    assert_equal [[["Kit"]], nil], place.({ columns: [["Company", [["Kit", "/marketing-kit"]]]] })
+    assert_equal [[["Home"]], nil], place.({ marketing_kit: false, columns: [["Company", [["Home", "/"]]]] })
+  end
 end
