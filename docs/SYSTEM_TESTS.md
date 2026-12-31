@@ -13,6 +13,7 @@ tests.
 | `restore_script_timeout` (driver) | Gives back the script timeout after `evaluate_async_script`. | Capybara 3.40.0 sets it to `default_max_wait_time` (2s) and never restores it, so every later `execute_script` in the run has 2s, not 30s (voicebox `ContrastSystemTest`, task `ci-cause-voicebox-contrastsystemtest`). |
 | Storage clear by origin (driver) | Capybara's `reset!` clears storage for the origins the test visited, the page it is on, and `Capybara.app_host`, and clears every cookie. No opt-out: it is a pure bug fix. | Capybara 3.40.0 clears origin `"*"`, which Chrome 158 refuses ("* is not a valid URL"), so every teardown errored (task `engine-reset-fix-chrome-158`). |
 | `clear_emulation` (teardown) | Clears the DevTools device-metrics and emulated-media overrides. | `phone_viewport!` sets the first; a dark-mode or reduced-motion test sets the second (cyvasse clears both). The browser outlives the test. |
+| Back/forward cache off (`driven_by`) | A Selenium Chrome launches with `--disable-features=BackForwardCache`, folded into the app's own `--disable-features` list. No opt-out. | `reset!` leaves the page, then clears the cookies. With the cache on, Chrome keeps the page it left alive with any request in flight, and the late answer sets the session cookie again: the next test starts signed in as the last test's user (commercial-welding CI run 52827736399; task `console-and-budget-gate`). |
 | 180s read timeout (`driven_by`) | Every Selenium driver gets `options: { timeout: 180 }`. | Selenium's stock 60s read budget dies on a cold Chrome launch on a slow CI runner (hub PR #2494). |
 
 The base also gives every test three helpers: `phone_viewport!(width = phone_width,
@@ -121,3 +122,6 @@ stand down when there is no browser window.
   viewport, an async script, a cookie and localStorage); the next finds it clean.
   Each teardown runs Capybara's `reset!` on the real Chrome, so on Chrome 158 a
   storage clear by `"*"` errors here.
+- `test/system/system_test_case_reset_race_test.rb` [system]: holds a request across
+  `reset!` and asserts its cookie does not arrive in the next test. Red 3 of 3 with
+  the cache on (Chrome 159, 2026-12-30).

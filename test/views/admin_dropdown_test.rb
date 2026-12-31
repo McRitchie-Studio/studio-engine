@@ -30,6 +30,16 @@ class AdminDropdownTest < Minitest::Test
     assert_includes html, "/error_logs"
   end
 
+  # The Navbar row links the host's own preview page. Only an app that drew
+  # `admin_navbar` (Turf) has one; everywhere else the hard-coded link was a 404
+  # (task console-and-budget-gate).
+  def test_navbar_is_linked_only_where_the_host_drew_the_route
+    refute_includes render_dropdown(admin: true), "/admin/navbar", "no route, no link"
+
+    html = render_dropdown(admin: true, navbar_route: true)
+    assert_equal "Navbar", Nokogiri::HTML5.fragment(html).at_css(%(a[href="/admin/navbar"]))&.text
+  end
+
   # --- the geo signpost, THROUGH this chrome ---------------------------------
   #
   # A DISABLED row rather than a hidden one, because the point is signage: an app
@@ -81,11 +91,12 @@ class AdminDropdownTest < Minitest::Test
 
   private
 
-  def render_dropdown(admin:, geo_flag: nil, geo_routes: false)
+  def render_dropdown(admin:, geo_flag: nil, geo_routes: false, navbar_route: false)
     view = ActionView::Base.with_empty_template_cache.with_view_paths(["app/views"])
     view.define_singleton_method(:admin?) { admin } unless admin.nil?
     # The host's route helper, present only where the app drew the geo routes.
     view.define_singleton_method(:admin_geo_path) { "/admin/geo" } if geo_routes
+    view.define_singleton_method(:admin_navbar_path) { "/admin/navbar" } if navbar_route
 
     previous = Studio.geo_blocking_enabled
     Studio.geo_blocking_enabled = geo_flag

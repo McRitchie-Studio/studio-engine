@@ -152,6 +152,38 @@ class SystemTestCaseTest < Minitest::Test
     assert_equal({ timeout: 240, url: "http://grid:4444" }, klass.driver.instance_variable_get(:@options))
   end
 
+  def chrome_args(klass)
+    browser = klass.driver.instance_variable_get(:@browser)
+    browser.configure(&klass.driver.instance_variable_get(:@capabilities))
+    browser.options.args
+  end
+
+  def test_the_base_chrome_launches_with_the_back_forward_cache_off
+    assert_includes chrome_args(Studio::SystemTestCase), "--disable-features=BackForwardCache"
+    assert_equal "--disable-features=BackForwardCache", Studio::SystemTestCase::NO_BACK_FORWARD_CACHE
+  end
+
+  # Chrome honours only its last --disable-features switch: an app's own list
+  # must not switch the cache back on, nor ours drop the app's.
+  def test_an_apps_own_disabled_features_are_folded_into_one_switch
+    klass = host_class do
+      driven_by(:selenium, using: :headless_chrome) do |options|
+        options.add_argument("--disable-features=Translate,BackForwardCache")
+        options.add_argument("--lang=en")
+      end
+    end
+
+    args = chrome_args(klass)
+    assert_equal ["--disable-features=Translate,BackForwardCache"], args.grep(/\A--disable-features=/)
+    assert_includes args, "--lang=en", "the app's own arguments are kept"
+  end
+
+  def test_a_browser_that_is_not_chrome_gets_no_chrome_switch
+    klass = host_class { driven_by :selenium, using: :headless_firefox }
+
+    assert_nil klass.driver.instance_variable_get(:@capabilities)
+  end
+
   def test_a_non_selenium_driver_gets_no_selenium_options
     klass = host_class { driven_by :rack_test }
 
