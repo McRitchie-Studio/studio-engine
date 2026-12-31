@@ -35,7 +35,7 @@ class StudioNodeToolingTest < Minitest::Test
 
   def test_both_ci_node_steps_read_the_pin_file
     workflow = File.read(File.join(ENGINE_ROOT, ".github/workflows/engine-ci.yml"))
-    steps = workflow.scan(/uses: actions\/setup-node@\S+\n\s+with:\n((?:\s{10}.*\n)+)/).flatten
+    steps = workflow.scan(/uses: actions\/setup-node@\S+(?: #[^\n]*)?\n\s+with:\n((?:\s{10}.*\n)+)/).flatten
     assert_equal 2, steps.length, "engine-ci.yml should set up Node in the suite and the browser lane"
     steps.each do |with|
       assert_match(/node-version-file: \.tool-versions/, with)
