@@ -4,6 +4,24 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This pro
 
 ## Unreleased
 
+## 0.152.0 — 2026-12-31
+
+### Added
+
+- **Tool sessions: a circuit breaker in front of the hub.** Per process, in memory, no Redis. After `config.tool_session_breaker_failures` (3) failed hub calls in a row inside `config.tool_session_breaker_window_seconds` (30), `verify` answers `hub_unreachable` at once, without calling the hub, for `config.tool_session_breaker_open_seconds` (10). Then one probe goes through: a contract answer closes the breaker, a failure opens it again. A refusal from the hub is a contract answer and never opens it. One log line when it opens and one when it closes (`[studio-tool-session] breaker=open ...`); `0` failures turns it off. `Studio::ToolSession.reset!` closes it: an app test that fails a stub hub three times calls `reset!` in its setup. See `docs/TOOL_SESSIONS.md`.
+- **Tool sessions: `tool_session_door scope:, only:`.** One line for a full-stack controller: the guard, plus `skip_before_action :require_authentication` and `skip_forgery_protection` for exactly the guarded actions, `Cache-Control: no-store` and one `[tool-session]` log line for a call that gets in, and `tool_session_stamp` for the action. It is valid in an `ActionController::API` controller too. An app that wrote its own `tool_session_door` can delete it and `include Studio::RequiresToolSession`.
+
+### Fixed
+
+- **`Studio::SystemTestCase` launches Chrome with the back/forward cache off.** Capybara's `reset!` leaves the page and then clears the cookies; with the cache on, Chrome kept the page alive with any request still in flight, and the late answer set the session cookie again, so the next test started signed in as the last test's user. The switch is folded into an app's own `--disable-features` list (Chrome reads only the last one). An app that added `--disable-features=BackForwardCache` itself can delete it. No opt-out; the test browser only.
+- **The admin dropdown links Navbar only where the host drew the route.** `components/_admin_dropdown` hard-coded `/admin/navbar`, a page only Turf Monster serves, so every other app's admin menu carried a dead link. It now renders the row when the host has an `admin_navbar` route and uses `admin_navbar_path`. A host that serves the page under another route name names it `admin_navbar`.
+- **Tool sessions: the verify call has one total deadline.** `Studio::ToolSession.verify` bounded each read, not the call: a silent hub held a guarded request 3 s, and a hub that dripped one byte every 2 s held it past 40 s. On a host with three web threads, one caller could stall the site while the hub was slow. The whole call (connect, TLS, write, every read) now ends at `config.tool_session_verify_deadline_seconds` (default 2) with `hub_unreachable` (503); a dripping answer cannot extend it. A consumer changes nothing.
+- **Tool sessions: a 503 no longer says the token is invalid.** A `hub_unreachable` refusal sent `WWW-Authenticate: Bearer error="invalid_token"`, which tells a tool to mint a new session for a token that may be good. A 503 now carries `Retry-After` and no `WWW-Authenticate`. A 403 (`wrong_scope`, `wrong_app`) now carries `Bearer error="insufficient_scope", error_description="<code>", scope="<scope>"` (RFC 6750); a 401 keeps `Bearer error="invalid_token", error_description="<code>"`. The JSON body `{error, code, fix}` is unchanged. An app test that asserts the old header on a 403 or a 503 needs the new one.
+
+### Security
+
+- **Tool sessions: a malformed bearer never reaches the hub, and an active answer is held to its app and its expiry.** A bearer longer than 512 bytes (was 4096), or one that is not printable ASCII, is refused `unknown` (401) with no hub call; before, bytes that could not be sent as JSON answered `hub_unreachable` (503). An active hub answer must now carry `app` equal to this app's slug and an `expires_at` still ahead: past its expiry it is `expired` (401), and with no readable expiry or another app it is `hub_unreachable` (503). The hub has sent both fields since tool sessions shipped. An app test whose stub hub answers `active` must include `app` and a future `expires_at`.
+
 ## 0.151.0 — 2026-12-30
 
 ### Added
