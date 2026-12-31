@@ -43,6 +43,17 @@ module Studio
     DEFAULT_READ_TIMEOUT = 180
     DEFAULT_DESKTOP_SIZE = [1400, 1000].freeze
 
+    # Chrome's back/forward cache is off in the test browser. Capybara's reset!
+    # leaves the page for about:blank, then clears the cookies. With the cache
+    # on, Chrome keeps the page it left alive with any request still in flight,
+    # and the late answer sets the session cookie again AFTER the clear: the
+    # next test starts signed in as the last test's user. With it off the page
+    # is destroyed at the reset and its requests are cancelled
+    # (test/system/system_test_case_reset_race_test.rb). Test browser only.
+    DISABLE_FEATURES = "--disable-features="
+    BACK_FORWARD_CACHE = "BackForwardCache"
+    NO_BACK_FORWARD_CACHE = "#{DISABLE_FEATURES}#{BACK_FORWARD_CACHE}".freeze
+
     # Thread-local switch the restore_script_timeout hook reads. The prepend on
     # Capybara's driver is global; this key makes the opt-out per test class.
     SCRIPT_TIMEOUT_KEY = :studio_system_test_restore_script_timeout
@@ -57,14 +68,32 @@ module Studio
     class_attribute :skipped_harness_hooks, instance_accessor: false, default: {}.freeze
 
     class << self
-      # Rails' driven_by, with two additions. screen_size also becomes
+      # Rails' driven_by, with three additions. screen_size also becomes
       # desktop_size, the size reset_window restores. A Selenium driver gets a
-      # 180s read timeout unless options: names its own :timeout.
+      # 180s read timeout unless options: names its own :timeout. A Selenium
+      # Chrome launches with the back/forward cache off (NO_BACK_FORWARD_CACHE).
       def driven_by(driver = :selenium, using: :headless_chrome, screen_size: DEFAULT_DESKTOP_SIZE,
                     options: {}, &capabilities)
         self.desktop_size = Array(screen_size).dup.freeze
-        options = { timeout: DEFAULT_READ_TIMEOUT }.merge(options) if driver.to_sym == :selenium
+        selenium = driver.to_sym == :selenium
+        options = { timeout: DEFAULT_READ_TIMEOUT }.merge(options) if selenium
+        if selenium && using.to_s.include?("chrome")
+          app_capabilities = capabilities
+          capabilities = lambda do |browser_options|
+            app_capabilities&.call(browser_options)
+            Studio::SystemTestCase.disable_back_forward_cache(browser_options)
+          end
+        end
         super(driver, using: using, screen_size: screen_size, options: options, &capabilities)
+      end
+
+      # Chrome reads only its LAST --disable-features switch, so the app's own
+      # list and the cache's entry are folded into one switch.
+      def disable_back_forward_cache(browser_options)
+        mine, others = browser_options.args.partition { |arg| arg.to_s.start_with?(DISABLE_FEATURES) }
+        features = mine.flat_map { |arg| arg.to_s.delete_prefix(DISABLE_FEATURES).split(",") } | [BACK_FORWARD_CACHE]
+        browser_options.args.replace(others)
+        browser_options.add_argument(DISABLE_FEATURES + features.join(","))
       end
 
       # Opt this class (and its subclasses) out of one harness hook. The name
