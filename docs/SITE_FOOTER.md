@@ -412,10 +412,10 @@ session:
 Studio.marketing_kit_routes(self)
 ```
 
-**The footer link** is "Marketing Kit", in the brand block, under the tagline and the
+**The footer link** is "Marketing Kit", last in the column headed Company (any case).
+A footer with no Company column shows it in the brand block, under the tagline and the
 email. Every viewer who sees the footer sees it, on every app with the page, with
-nothing declared. It is not in a link column or on the legal line, so an app's columns
-and legal line stay exactly what it wrote.
+nothing declared.
 
 - An app that already links the page in a column or on the legal line keeps its own
   row and gets no second link. The comparison is on the path, so a query or a trailing
@@ -585,7 +585,7 @@ These class names are stable, and an app may style against them:
 | `.ftr-link`, `.ftr-link-solid`, `.ftr-link-disabled` | A link; an address kept on one line; a "coming soon" label. `--ftr-link-ink` on `.ftr` is the link colour |
 | `.ftr-location`, `.ftr-location-title`, `.ftr-address` | The Location band |
 | `.ftr-legal`, `.ftr-copyright` | The legal line and the © line |
-| `.ftr-kit` | The Marketing Kit link's line in the brand block |
+| `.ftr-kit` | The Marketing Kit link's line in the brand block, on a footer with no Company column |
 | `.ftr-map` | The map |
 | `.ftr-lockup`, `.ftr-lockup-light`, `.ftr-lockup-dark` | The lockup's images; `--ftr-lockup-height` on `.ftr` is its height |
 

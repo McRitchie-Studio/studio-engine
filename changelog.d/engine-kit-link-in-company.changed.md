@@ -1,0 +1,1 @@
+- **The footer's Marketing Kit link is last in the Company column.** It was alone under the logo, where it was easy to miss. A footer with no column headed Company keeps it under the logo. An app that links the page itself, or sets `marketing_kit: false`, is unchanged. An app test that pins its Company column's rows, or looks for the link in `.ftr-kit`, needs the new place.
