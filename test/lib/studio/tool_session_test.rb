@@ -10,7 +10,10 @@ require_relative "../../support/agent_chat_stub_hub"
 # sessions, against a stub hub on a real local socket: what it sends, each
 # answer the contract names, no memory by default (the hub is asked on every
 # call), the opt-in memory of a positive answer and never of a negative one,
-# failing closed on every other answer, and the token staying out of the log.
+# failing closed on every other answer, a bearer the hub could not have minted
+# refused with no hub call, an active answer held to its app and its expiry, and
+# the token staying out of the log. The deadline and the breaker have their own
+# file, tool_session_breaker_test.rb.
 class StudioToolSessionTest < Minitest::Test
   Sessions = Studio::ToolSession
   TOKEN = "tsn_live_4f9c2a7be1d04c55a9a1"
@@ -21,7 +24,8 @@ class StudioToolSessionTest < Minitest::Test
   def setup
     @hub = AgentChatStubHub.start
     @saved = { url: Studio.tool_session_hub_url, slug: Studio.tool_session_app_slug,
-               memory: Studio.tool_session_memory_seconds, env: ENV.fetch("STUDIO_APP_SLUG", nil) }
+               memory: Studio.tool_session_memory_seconds, env: ENV.fetch("STUDIO_APP_SLUG", nil),
+               deadline: Studio.tool_session_verify_deadline_seconds }
     Studio.tool_session_hub_url = @hub.url
     Studio.tool_session_app_slug = "commercial-welding"
     ENV.delete("STUDIO_APP_SLUG")
@@ -35,6 +39,7 @@ class StudioToolSessionTest < Minitest::Test
     Studio.tool_session_hub_url = @saved[:url]
     Studio.tool_session_app_slug = @saved[:slug]
     Studio.tool_session_memory_seconds = @saved[:memory]
+    Studio.tool_session_verify_deadline_seconds = @saved[:deadline]
     @saved[:env] ? ENV["STUDIO_APP_SLUG"] = @saved[:env] : ENV.delete("STUDIO_APP_SLUG")
     Sessions.logger = nil
     Sessions.reset!
@@ -122,6 +127,76 @@ class StudioToolSessionTest < Minitest::Test
     assert_empty @hub.requests
   end
 
+  def test_a_bearer_the_hub_could_not_have_minted_is_unknown_and_never_sent
+    assert_equal 512, Sessions::MAX_TOKEN_BYTES
+    @hub.respond { [200, active_answer] }
+    bad = ["x" * 513, "tsn live", "tsn\tlive", "tsn\u00e9live", "tsn\u0000live", "tsn\x7Flive", "tsn\nlive",
+           "\xFF\xFE".b, "tsn\xC3".dup.force_encoding("UTF-8"), "t\u{1F600}"]
+
+    bad.each do |token|
+      result = Sessions.verify(token, scope: SCOPE, endpoint: ENDPOINT, now: NOW)
+
+      refute result.active?, token.inspect
+      assert_equal "unknown", result.code, token.inspect
+    end
+    assert_empty @hub.requests, "the hub is never asked about a malformed bearer"
+    refute Sessions.breaker_open?, "a malformed bearer is the caller's fault, never the hub's"
+    assert_includes @log.string, "code=unknown reason=malformed token"
+  end
+
+  def test_a_bearer_at_the_size_limit_is_sent
+    @hub.respond { [200, active_answer] }
+    token = "x" * 512
+
+    assert Sessions.verify(token, scope: SCOPE, endpoint: ENDPOINT, now: NOW).active?
+    assert_equal token, @hub.requests.last.json["token"]
+  end
+
+  def test_the_endpoint_is_sent_cut_short_and_as_valid_text
+    @hub.respond { [200, active_answer] }
+
+    Sessions.verify(TOKEN, scope: SCOPE, endpoint: "POST /#{'a' * 500}\xFF", now: NOW)
+
+    sent = @hub.requests.last.json["endpoint"]
+    assert_equal 200, sent.bytesize
+    assert sent.start_with?("POST /aaa")
+  end
+
+  # ── An active answer is held to its app and its expiry ───────
+
+  def test_an_active_answer_past_its_expiry_is_expired
+    [(NOW - 1).iso8601, NOW.iso8601, "2020-01-01T00:00:00Z"].each do |expiry|
+      @hub.respond { [200, active_answer("expires_at" => expiry)] }
+
+      result = verify
+
+      refute result.active?, expiry
+      assert_equal "expired", result.code, expiry
+      assert_nil result.session
+    end
+    refute Sessions.breaker_open?, "the hub answered: three expired answers do not open the breaker"
+  end
+
+  def test_an_active_answer_with_no_readable_expiry_is_not_active
+    [nil, "", "soon", 1_800_000_000, ["2030-01-01T00:00:00Z"]].each do |expiry|
+      @hub.respond { [200, active_answer("expires_at" => expiry)] }
+      assert_unreachable(expiry.inspect)
+    end
+    @hub.respond { [200, active_answer.except("expires_at")] }
+    assert_unreachable("no expires_at key")
+    assert_includes @log.string, "reason=active answer names no expiry"
+  end
+
+  def test_an_active_answer_must_name_this_app
+    [nil, "", "turf-monster", "Commercial-Welding", " commercial-welding", ["commercial-welding"], true].each do |app|
+      @hub.respond { [200, active_answer("app" => app)] }
+      assert_unreachable(app.inspect)
+    end
+    @hub.respond { [200, active_answer.except("app")] }
+    assert_unreachable("no app key")
+    assert_includes @log.string, "reason=active answer is for another app"
+  end
+
   # ── The memory ───────────────────────────────────────────────
 
   def test_by_default_nothing_is_remembered_and_the_hub_is_asked_on_every_call
@@ -184,17 +259,18 @@ class StudioToolSessionTest < Minitest::Test
     assert_equal "expired", result.code
   end
 
-  def test_an_active_answer_with_no_readable_expiry_is_not_remembered
+  def test_an_answer_that_is_not_active_for_its_expiry_is_not_remembered
     Studio.tool_session_memory_seconds = 60
     [nil, "soon", 1_800_000_000, (NOW - 1).iso8601].each do |expiry|
       Sessions.reset!
       before = @hub.requests.size
       @hub.respond { [200, active_answer("expires_at" => expiry)] }
 
-      assert verify(now: NOW).active?
+      refute verify(now: NOW).active?
       verify(now: NOW + 1)
 
       assert_equal before + 2, @hub.requests.size, expiry.inspect
+      assert_empty Sessions.send(:memory)
     end
   end
 
@@ -250,15 +326,14 @@ class StudioToolSessionTest < Minitest::Test
 
   # ── Fail closed ──────────────────────────────────────────────
 
-  def test_a_hub_slower_than_the_read_timeout_is_unreachable_and_asked_once
+  def test_a_hub_slower_than_the_deadline_is_unreachable_and_asked_once
     @hub.respond { sleep 1.2; [200, active_answer] }
-    with_const(:READ_TIMEOUT, 0.3) do
-      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      result = verify
-      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 1.0
-      refute result.active?
-      assert_equal "hub_unreachable", result.code
-    end
+    Studio.tool_session_verify_deadline_seconds = 0.3
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    result = verify
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 0.8
+    refute result.active?
+    assert_equal "hub_unreachable", result.code
     sleep 1.1
     assert_equal 1, @hub.requests.size, "no silent retry"
   end
@@ -330,11 +405,21 @@ class StudioToolSessionTest < Minitest::Test
 
     assert http.use_ssl?
     assert_equal OpenSSL::SSL::VERIFY_PEER, http.verify_mode
-    assert_equal Sessions::OPEN_TIMEOUT, http.open_timeout
-    assert_equal Sessions::READ_TIMEOUT, http.read_timeout
-    assert_equal Sessions::READ_TIMEOUT, http.write_timeout
+    assert_equal 2, Studio.tool_session_verify_deadline_seconds, "the default deadline"
+    assert_equal 2, http.open_timeout
+    assert_equal 2, http.read_timeout
+    assert_equal 2, http.write_timeout
+    assert_equal 2, http.ssl_timeout
     assert_equal 0, http.max_retries
-    assert_operator Sessions::OPEN_TIMEOUT + Sessions::READ_TIMEOUT, :<=, 5
+  end
+
+  def test_a_deadline_setting_that_is_not_a_positive_number_is_the_default
+    [nil, 0, -1, "5", Float::NAN, Float::INFINITY, true].each do |setting|
+      Studio.tool_session_verify_deadline_seconds = setting
+      assert_equal 2, Sessions.deadline_seconds, setting.inspect
+    end
+    Studio.tool_session_verify_deadline_seconds = 0.5
+    assert_equal 0.5, Sessions.deadline_seconds
   end
 
   # ── The log ──────────────────────────────────────────────────
@@ -360,17 +445,20 @@ class StudioToolSessionTest < Minitest::Test
 
   private
 
-  def verify(now: Time.now)
+  def verify(now: NOW)
     Sessions.verify(TOKEN, scope: SCOPE, endpoint: ENDPOINT, now: now)
   end
 
   def active_answer(overrides = {})
     { "active" => true, "session" => "hank-email-to-prospect-7c1d", "soul" => "hank", "tool" => "email-to-prospect",
-      "scope" => SCOPE, "caller" => "hank@laptop", "expires_at" => (NOW + 3600).iso8601,
+      "scope" => SCOPE, "app" => "commercial-welding", "caller" => "hank@laptop",
+      "expires_at" => (NOW + 3600).iso8601,
       "label" => "hank · email-to-prospect · cw:prospect_intake · 1h" }.merge(overrides)
   end
 
+  # Each one starts with the breaker closed: this file is about one call's answer.
   def assert_unreachable(note = nil)
+    Sessions.reset!
     result = verify
     refute result.active?, note
     assert_equal "hub_unreachable", result.code, note
