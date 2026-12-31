@@ -130,6 +130,9 @@ module Studio
       SocketError, SystemCallError, IOError, EOFError, OpenSSL::SSL::SSLError,
       Net::HTTPBadResponse, Net::ProtocolError, Zlib::Error
     ].freeze
+    # Made at load, never lazily: two threads on a first call must share one lock.
+    MEMORY_LOCK = Mutex.new
+    BREAKER_LOCK = Mutex.new
     # The whole call ran past its deadline, or the answer outgrew MAX_BODY_BYTES.
     class DeadlineExceeded < StandardError; end
     class OversizedAnswer < StandardError; end
@@ -381,7 +384,7 @@ module Studio
       # fields: never across the hub call, and never while logging.
 
       def breaker = (@breaker ||= { failures: [], opened_at: nil, probe_at: nil, refused: 0 })
-      def breaker_lock = (@breaker_lock ||= Mutex.new)
+      def breaker_lock = BREAKER_LOCK
       def monotonic = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
       def breaker_failures
@@ -459,7 +462,7 @@ module Studio
       # ---- the memory -------------------------------------------------------
 
       def memory = (@memory ||= {})
-      def memory_lock = (@memory_lock ||= Mutex.new)
+      def memory_lock = MEMORY_LOCK
 
       def memory_key(token, scope) = Digest::SHA256.hexdigest("#{scope.bytesize}:#{scope}:#{token}")
 
