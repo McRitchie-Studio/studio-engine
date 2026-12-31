@@ -44,8 +44,8 @@
         <% if facts[:email] %>
           <p class="ftr-email"><a href="mailto:<%= facts[:email] %>" class="ftr-link ftr-link-solid"><%= facts[:email] %></a></p>
         <% end %>
-        <%# The brand block, not a link column or the legal line: the kit belongs to the
-            brand, and an app's own columns and legal line stay exactly what it wrote. %>
+        <%# Only for a footer with no Company column; with one, the link is its last row
+            (Studio::SiteFooter.with_marketing_kit). %>
         <% if facts[:marketing_kit] %>
           <p class="ftr-kit"><%= render "studio/site_footer/link", link: facts[:marketing_kit], booking: booking %></p>
         <% end %>
