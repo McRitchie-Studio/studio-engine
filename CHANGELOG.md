@@ -4,6 +4,12 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). This pro
 
 ## Unreleased
 
+## 0.151.0 — 2026-12-30
+
+### Added
+
+- **Tool sessions: `Studio::ToolSession.verify` and `Studio::RequiresToolSession`.** An app guards an endpoint with a short-lived, scoped session token the hub minted, so it holds no static tool secret: `include Studio::RequiresToolSession` and `requires_tool_session scope: "cw:prospect_intake", only: [:create]`. The verifier asks the hub (`POST /api/v1/tool_sessions/verify`) on every call, so the hub logs each one and a revoke takes effect at once, and it fails closed with `hub_unreachable`. A refusal is JSON `{error, code, fix}` with a `WWW-Authenticate` header: 401 (`missing`, `expired`, `revoked`, `unknown`), 403 (`wrong_scope`, `wrong_app`) or 503 (`hub_unreachable`). New settings, all optional: `config.tool_session_hub_url`, `config.tool_session_app_slug` and `config.tool_session_memory_seconds` (default 0; a positive value remembers a yes in process for that long, never past the session's expiry and never a no, at the cost of per-call logging and an instant revoke). No migration and no new secret. See [`docs/TOOL_SESSIONS.md`](docs/TOOL_SESSIONS.md).
+
 ## 0.150.0 — 2026-12-28
 
 ### Added
