@@ -11,13 +11,6 @@ module Studio
         setting = setting.call(view) if setting.respond_to?(:call)
         setting ? true : false
       end
-
-      # INERT. actions_html is gone (task engine-deprecation-ledger), so nothing calls
-      # these. Consumer tests still stub them, and Minitest cannot stub a missing method.
-      # They go at the config/deprecations.yml expiry.
-      def warning_enabled?(**) = false
-
-      def deprecate_actions_html(**) = false
     end
   end
 end

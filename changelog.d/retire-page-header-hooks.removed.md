@@ -1,0 +1,1 @@
+- **`Studio::PageHeader.warning_enabled?` and `.deprecate_actions_html` are gone.** They were inert since 0.148.0, kept only so a consumer test could stub them. A test that still stubs either one now raises `NameError`; drop the stub. The hub's and turf-monster's `test/support/actions_html_hook.rb` already skip their stub when the hooks are missing.
