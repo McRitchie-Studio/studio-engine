@@ -144,9 +144,10 @@ class PageHeaderControlsTest < Minitest::Test
     assert_match(/actions_html/, error.message)
   end
 
-  # The two inert hooks stay until their ledger row expires: consumer tests stub them.
-  def test_the_old_warning_hooks_are_inert
-    refute Studio::PageHeader.warning_enabled?
-    refute Studio::PageHeader.deprecate_actions_html(site: "x:1")
+  # The two inert warning hooks are retired (task retire-page-header-hooks). The hub's and
+  # turf-monster's test/support/actions_html_hook.rb skip their stub when the hooks are gone.
+  def test_the_old_warning_hooks_are_gone
+    refute_respond_to Studio::PageHeader, :warning_enabled?
+    refute_respond_to Studio::PageHeader, :deprecate_actions_html
   end
 end

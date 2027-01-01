@@ -33,18 +33,20 @@ deprecations:
     callers: '\bEmailImage\b'
     note: Retired 2026-12-21 (task engine-deprecation-ledger). No consumer's accepted named it.
 
-  # ── Live: callers remain until expires_on ─────────────────────────────────────
   - name: Studio::PageHeader warning hooks (warning_enabled?, deprecate_actions_html)
     owner: shannon
     replacement: Nothing; drop the stub. A page that passes actions_html now raises.
     since: 2026-12-21
     expires_on: 2027-01-18
-    callers: '\bdeprecate_actions_html\b'
+    callers: '\bdeprecate_actions_html\b|\bwarning_enabled\?'
+    paths: [app/, lib/]
     note: >-
-      Inert since engine-deprecation-ledger. Consumer tests still stub them, and Minitest
-      cannot stub a missing method: turf-monster test/integration/page_headers_test.rb
-      must drop its stub first (the hub's five header tests guard it already).
+      Retired 2026-12-31 (task retire-page-header-hooks), after four engine releases
+      (0.149.0 to 0.152.0) since 0.148.0 made them inert. No consumer's accepted calls
+      them unguarded: the hub's and turf-monster's test/support/actions_html_hook.rb
+      skip their stub once the hooks are gone.
 
+  # ── Live: callers remain until expires_on ─────────────────────────────────────
   - name: components/_badge partial
     owner: shannon
     replacement: Studio::BadgeComponent
